@@ -1,0 +1,130 @@
+# Phase 3 shared configuration
+# Coordinate convention:
+#   Gazebo robot spawn = (-3.2, 0.0, 0.01) -> map/odom origin = (0.0, 0.0)
+#   x_map = x_gazebo + 3.2,  y_map = y_gazebo
+#   Arena bounds in map frame: x in [-1.3, 7.7], y in [-2.5, 2.5] (9.0 m x 5.0 m)
+# NOTE: Exact 2027 arena coordinates still need confirmation.
+
+dummy_detector_node:
+  ros__parameters:
+    use_sim_time: true
+    frame_id: map
+    publish_rate_hz: 2.0
+    detections_topic: /dummy_detections
+
+    # Initial 3 rocks and 3 holes (JSON strings for easy parameter overrides)
+    # Format: id,type,center_x,center_y,length,width
+    initial_hazards:
+      - "rock_1,rock,1.6,1.4,0.35,0.35"
+      - "rock_2,rock,2.8,-1.5,0.35,0.35"
+      - "rock_3,rock,3.7,-0.3,0.35,0.35"
+      - "hole_1,hole,1.6,-1.5,0.60,0.60"
+      - "hole_2,hole,2.8,1.5,0.60,0.60"
+      - "hole_3,hole,6.8,-1.8,0.60,0.60"
+
+    # Dynamic demonstration hazard added while the robot is moving
+    enable_demo_hazard: true
+    demo_hazard_delay_sec: 12.0
+    demo_hazard_spec: "rock_demo_4,rock,2.4,0.2,0.35,0.35"
+    spawn_demo_in_gazebo: true
+    gazebo_spawn_offset_x: -3.2
+    gazebo_spawn_offset_y: 0.0
+
+costmap_node:
+  ros__parameters:
+    use_sim_time: true
+    frame_id: map
+    detections_topic: /dummy_detections
+    original_costmap_topic: /costmap/original
+    inflated_costmap_topic: /costmap/inflated
+
+    # Arena dimensions in map frame (9.0 m x 5.0 m)
+    arena_origin_x: -1.3
+    arena_origin_y: -2.5
+    arena_length_m: 9.0
+    arena_width_m: 5.0
+    resolution_m: 0.10
+
+    # Robot footprint & tight object inflation + acrylic wall clearance
+    # Orientation-aware 1.20 m x 0.50 m footprint is checked in A* against
+    # both obstacles and the known 9.0 m x 5.0 m acrylic arena walls.
+    robot_length_m: 1.20
+    robot_width_m: 0.50
+    safety_clearance_m: 0.10
+    localization_detection_error_m: 0.05
+    wall_clearance_m: 0.08
+
+    # Simulation test mode: treats unmapped arena cells as known free (0) instead of unknown (-1)
+    treat_unknown_as_free_test_mode: true
+
+astar_planner_node:
+  ros__parameters:
+    use_sim_time: true
+    frame_id: map
+    inflated_costmap_topic: /costmap/inflated
+    odom_topic: /odometry/filtered
+    planned_path_topic: /planned_path
+    replanned_path_topic: /replanned_path
+
+mission_controller_node:
+  ros__parameters:
+    use_sim_time: true
+    frame_id: map
+    odom_topic: /odometry/filtered
+    cmd_vel_topic: /cmd_vel
+    inflated_costmap_topic: /costmap/inflated
+    mission_state_topic: /mission_state
+
+    # Localization staleness watchdog
+    localization_timeout_sec: 0.75
+
+    # Fixed starting pose in map/odom frame
+    start_x: 0.0
+    start_y: 0.0
+    start_yaw: 0.0
+
+    # Robot size & assumed bucket reach (configurable)
+    robot_half_length_m: 0.60
+    bucket_reach_m: 0.60
+
+    # ASSUMED example zone centers & 5 excavation parts in map frame (2027 coordinates unconfirmed)
+    # 5 excavation parts ("x,y") sorted by shortest distance from construction dump target
+    # 5 excavation parts spread across the full 2.5 x 2.0 m excavation zone
+    excavation_parts:
+      - "5.0,0.6"
+      - "5.0,1.7"
+      - "5.8,1.2"
+      - "6.5,0.6"
+      - "6.5,1.7"
+    excavation_target_x: 5.7
+    excavation_target_y: 1.3
+
+    # Small designated dumping spot inside construction zone + desired approach heading (rad)
+    construction_target_x: 5.7
+    construction_target_y: -1.3
+    dump_target_yaw: 0.0
+    dump_reach_m: 0.60
+    heading_tolerance_rad: 0.08
+
+    # Hardcoded timed placeholder durations (configurable)
+    excavation_duration_sec: 3.0
+    dumping_duration_sec: 3.0
+
+    # ESP32 <-> Jetson handshake topics (for hardcoded ESP32 excavation & dumping)
+    excavation_cmd_topic: /esp32/excavation_cmd
+    excavation_status_topic: /esp32/excavation_status
+    dumping_cmd_topic: /esp32/dumping_cmd
+    dumping_status_topic: /esp32/dumping_status
+    # Set false when a real ESP32 publishes "excavating finished" / "dumping finished"
+    simulate_esp32_handshake: true
+    # Loop continuously (excavation <-> construction) until stopped
+    loop_mission: true
+
+    # Path-following controller tuning (damped to prevent overshoot/spinning)
+    waypoint_tolerance_m: 0.18
+    goal_tolerance_m: 0.22
+    max_linear_speed: 0.35
+    max_angular_speed: 0.55
+    kp_linear: 0.75
+    kp_angular: 1.20
+    control_rate_hz: 20.0

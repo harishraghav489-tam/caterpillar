@@ -1,0 +1,309 @@
+<?xml version="1.0" ?>
+<sdf version="1.8">
+  <world name="caterpillar_arena">
+
+    <!-- Physics configuration -->
+    <physics name="1ms" type="ignored">
+      <max_step_size>0.001</max_step_size>
+      <real_time_factor>1.0</real_time_factor>
+    </physics>
+
+    <!-- Core Gazebo Harmonic system plugins (local, no online assets) -->
+    <plugin
+      filename="gz-sim-physics-system"
+      name="gz::sim::systems::Physics">
+    </plugin>
+    <plugin
+      filename="gz-sim-user-commands-system"
+      name="gz::sim::systems::UserCommands">
+    </plugin>
+    <plugin
+      filename="gz-sim-scene-broadcaster-system"
+      name="gz::sim::systems::SceneBroadcaster">
+    </plugin>
+
+    <!-- Local directional sunlight -->
+    <light type="directional" name="sun">
+      <cast_shadows>true</cast_shadows>
+      <pose>0 0 10 0 0 0</pose>
+      <diffuse>0.9 0.9 0.85 1</diffuse>
+      <specular>0.2 0.2 0.2 1</specular>
+      <attenuation>
+        <range>100</range>
+        <constant>0.9</constant>
+        <linear>0.01</linear>
+        <quadratic>0.001</quadratic>
+      </attenuation>
+      <direction>-0.4 0.3 -0.9</direction>
+    </light>
+
+    <!-- =============================================================== -->
+    <!-- ARENA FLOOR: 9 m (length along X) x 5 m (width along Y)         -->
+    <!-- X spans [-4.5, +4.5], Y spans [-2.5, +2.5], top surface at z=0  -->
+    <!-- =============================================================== -->
+    <model name="arena_floor">
+      <static>true</static>
+      <pose>0 0 -0.05 0 0 0</pose>
+      <link name="floor_link">
+        <collision name="floor_collision">
+          <geometry>
+            <box>
+              <size>9.0 5.0 0.1</size>
+            </box>
+          </geometry>
+        </collision>
+        <visual name="floor_visual">
+          <geometry>
+            <box>
+              <size>9.0 5.0 0.1</size>
+            </box>
+          </geometry>
+          <material>
+            <ambient>0.76 0.65 0.45 1</ambient>
+            <diffuse>0.76 0.65 0.45 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+          </material>
+        </visual>
+      </link>
+    </model>
+
+    <!-- Low perimeter walls marking the 9 m x 5 m arena boundary -->
+    <model name="arena_walls">
+      <static>true</static>
+      <link name="walls_link">
+        <collision name="north_wall_col">
+          <pose>0 2.525 0.125 0 0 0</pose>
+          <geometry><box><size>9.1 0.05 0.25</size></box></geometry>
+        </collision>
+        <visual name="north_wall_vis">
+          <pose>0 2.525 0.125 0 0 0</pose>
+          <geometry><box><size>9.1 0.05 0.25</size></box></geometry>
+          <material>
+            <ambient>0.55 0.47 0.33 1</ambient>
+            <diffuse>0.55 0.47 0.33 1</diffuse>
+          </material>
+        </visual>
+
+        <collision name="south_wall_col">
+          <pose>0 -2.525 0.125 0 0 0</pose>
+          <geometry><box><size>9.1 0.05 0.25</size></box></geometry>
+        </collision>
+        <visual name="south_wall_vis">
+          <pose>0 -2.525 0.125 0 0 0</pose>
+          <geometry><box><size>9.1 0.05 0.25</size></box></geometry>
+          <material>
+            <ambient>0.55 0.47 0.33 1</ambient>
+            <diffuse>0.55 0.47 0.33 1</diffuse>
+          </material>
+        </visual>
+
+        <collision name="east_wall_col">
+          <pose>4.525 0 0.125 0 0 0</pose>
+          <geometry><box><size>0.05 5.0 0.25</size></box></geometry>
+        </collision>
+        <visual name="east_wall_vis">
+          <pose>4.525 0 0.125 0 0 0</pose>
+          <geometry><box><size>0.05 5.0 0.25</size></box></geometry>
+          <material>
+            <ambient>0.55 0.47 0.33 1</ambient>
+            <diffuse>0.55 0.47 0.33 1</diffuse>
+          </material>
+        </visual>
+
+        <collision name="west_wall_col">
+          <pose>-4.525 0 0.125 0 0 0</pose>
+          <geometry><box><size>0.05 5.0 0.25</size></box></geometry>
+        </collision>
+        <visual name="west_wall_vis">
+          <pose>-4.525 0 0.125 0 0 0</pose>
+          <geometry><box><size>0.05 5.0 0.25</size></box></geometry>
+          <material>
+            <ambient>0.55 0.47 0.33 1</ambient>
+            <diffuse>0.55 0.47 0.33 1</diffuse>
+          </material>
+        </visual>
+      </link>
+    </model>
+
+    <!-- =============================================================== -->
+    <!-- APPROXIMATE ZONES (VISUAL ONLY)                                 -->
+    <!-- NOTE: These coordinates are approximate placeholders and are    -->
+    <!-- intentionally easy to edit once final 2027 coordinates arrive.  -->
+    <!-- Edit the <pose> (x y z roll pitch yaw) of each zone below.      -->
+    <!-- =============================================================== -->
+
+    <!-- Starting Zone (Blue): approximate x=-3.2, y=0.0 -->
+    <model name="starting_zone">
+      <static>true</static>
+      <pose>-3.2 0.0 0.002 0 0 0</pose>
+      <link name="link">
+        <visual name="visual">
+          <geometry>
+            <box>
+              <size>2.0 2.0 0.004</size>
+            </box>
+          </geometry>
+          <material>
+            <ambient>0.2 0.45 0.8 1</ambient>
+            <diffuse>0.2 0.45 0.8 1</diffuse>
+          </material>
+        </visual>
+      </link>
+    </model>
+
+    <!-- Excavation Zone (Orange): approximate x=2.5, y=1.1 -->
+    <model name="excavation_zone">
+      <static>true</static>
+      <pose>2.5 1.1 0.002 0 0 0</pose>
+      <link name="link">
+        <visual name="visual">
+          <geometry>
+            <box>
+              <size>2.5 2.0 0.004</size>
+            </box>
+          </geometry>
+          <material>
+            <ambient>0.85 0.45 0.15 1</ambient>
+            <diffuse>0.85 0.45 0.15 1</diffuse>
+          </material>
+        </visual>
+      </link>
+    </model>
+
+    <!-- Construction Zone (Green): approximate x=2.5, y=-1.1 -->
+    <model name="construction_zone">
+      <static>true</static>
+      <pose>2.5 -1.1 0.002 0 0 0</pose>
+      <link name="link">
+        <visual name="visual">
+          <geometry>
+            <box>
+              <size>2.5 2.0 0.004</size>
+            </box>
+          </geometry>
+          <material>
+            <ambient>0.2 0.7 0.35 1</ambient>
+            <diffuse>0.2 0.7 0.35 1</diffuse>
+          </material>
+        </visual>
+      </link>
+    </model>
+
+    <!-- =============================================================== -->
+    <!-- THREE ROCKS (LOCAL SHAPES WITH COLLISION)                       -->
+    <!-- =============================================================== -->
+    <model name="rock_1">
+      <static>true</static>
+      <pose>-0.8 1.2 0.15 0 0 0</pose>
+      <link name="link">
+        <collision name="collision">
+          <geometry><sphere><radius>0.18</radius></sphere></geometry>
+        </collision>
+        <visual name="visual">
+          <geometry><sphere><radius>0.18</radius></sphere></geometry>
+          <material>
+            <ambient>0.42 0.38 0.34 1</ambient>
+            <diffuse>0.42 0.38 0.34 1</diffuse>
+          </material>
+        </visual>
+      </link>
+    </model>
+
+    <model name="rock_2">
+      <static>true</static>
+      <pose>0.4 -0.9 0.18 0.2 0.1 0.5</pose>
+      <link name="link">
+        <collision name="collision">
+          <geometry><box><size>0.42 0.35 0.36</size></box></geometry>
+        </collision>
+        <visual name="visual">
+          <geometry><box><size>0.42 0.35 0.36</size></box></geometry>
+          <material>
+            <ambient>0.38 0.35 0.32 1</ambient>
+            <diffuse>0.38 0.35 0.32 1</diffuse>
+          </material>
+        </visual>
+      </link>
+    </model>
+
+    <model name="rock_3">
+      <static>true</static>
+      <pose>0.9 0.4 0.12 0 0 0</pose>
+      <link name="link">
+        <collision name="collision">
+          <geometry><sphere><radius>0.14</radius></sphere></geometry>
+        </collision>
+        <visual name="visual">
+          <geometry><sphere><radius>0.14</radius></sphere></geometry>
+          <material>
+            <ambient>0.45 0.40 0.36 1</ambient>
+            <diffuse>0.45 0.40 0.36 1</diffuse>
+          </material>
+        </visual>
+      </link>
+    </model>
+
+    <!-- =============================================================== -->
+    <!-- THREE CRATER PLACEHOLDERS (VISUAL ONLY - NO COLLISION)          -->
+    <!-- NOTE: These crater placeholders are ONLY visual markers.        -->
+    <!-- They have no <collision> geometry so they do not affect physics.-->
+    <!-- =============================================================== -->
+    <model name="crater_placeholder_1">
+      <static>true</static>
+      <pose>-1.2 -1.0 0.003 0 0 0</pose>
+      <link name="link">
+        <visual name="visual">
+          <geometry>
+            <cylinder>
+              <radius>0.45</radius>
+              <length>0.006</length>
+            </cylinder>
+          </geometry>
+          <material>
+            <ambient>0.25 0.20 0.16 1</ambient>
+            <diffuse>0.25 0.20 0.16 1</diffuse>
+          </material>
+        </visual>
+      </link>
+    </model>
+
+    <model name="crater_placeholder_2">
+      <static>true</static>
+      <pose>0.2 1.5 0.003 0 0 0</pose>
+      <link name="link">
+        <visual name="visual">
+          <geometry>
+            <cylinder>
+              <radius>0.55</radius>
+              <length>0.006</length>
+            </cylinder>
+          </geometry>
+          <material>
+            <ambient>0.25 0.20 0.16 1</ambient>
+            <diffuse>0.25 0.20 0.16 1</diffuse>
+          </material>
+        </visual>
+      </link>
+    </model>
+
+    <model name="crater_placeholder_3">
+      <static>true</static>
+      <pose>1.4 -0.2 0.003 0 0 0</pose>
+      <link name="link">
+        <visual name="visual">
+          <geometry>
+            <cylinder>
+              <radius>0.40</radius>
+              <length>0.006</length>
+            </cylinder>
+          </geometry>
+          <material>
+            <ambient>0.25 0.20 0.16 1</ambient>
+            <diffuse>0.25 0.20 0.16 1</diffuse>
+          </material>
+        </visual>
+      </link>
+    </model>
+
+  </world>
+</sdf>

@@ -1,0 +1,88 @@
+# Caterpillar Autonomy Challenge 2027 — Master Configuration
+# Arena coordinate convention:
+#   Origin (0, 0) = top-left corner
+#   +x = along the 9.0 m side (0.0 .. 9.0)
+#   y  = negative going down (-5.0 .. 0.0)
+
+arena:
+  length_m: 9.0
+  width_m: 5.0
+  origin_x: 0.0
+  origin_y: -5.0   # Bottom-left corner for 2D grid (y in [-5.0, 0.0])
+
+zones:
+  start:
+    x_min: 0.0
+    x_max: 2.0
+    y_min: -2.0
+    y_max: 0.0
+  excavation:
+    x_min: 7.5
+    x_max: 9.0
+    y_min: -5.0
+    y_max: 0.0
+    target_x: 7.6
+    target_y: -2.5
+  berm_target:
+    x: 1.0
+    y: -4.25
+
+rover:
+  length_m: 1.50
+  width_m: 0.75
+  turning_circle_diameter_m: 1.68   # sqrt(1.50^2 + 0.75^2) = 1.677 m
+  camera:
+    mount_x_m: 0.0     # Static front camera near rover centre
+    mount_y_m: 0.0
+    height_m: 0.55
+    hfov_deg: 70.0
+    image_width_px: 1280
+    image_height_px: 720
+
+markers:
+  dictionary: DICT_4X4_50
+  black_square_m: 0.20
+  board_size_m: 0.25   # Includes white border
+  center_height_m: 0.45
+  average_frames: 20
+  turn_step_deg: 45.0
+  boards:
+    0:
+      name: "Left Wall Lower"
+      x: 0.0
+      y: -1.5
+      z: 0.45
+      facing: "+x"
+      normal_yaw_rad: 0.0
+    1:
+      name: "Top Wall"
+      x: 1.5
+      y: 0.0
+      z: 0.45
+      facing: "-y"
+      normal_yaw_rad: -1.5707963267948966
+    2:
+      name: "Left Wall Upper"
+      x: 0.0
+      y: -0.5
+      z: 0.45
+      facing: "+x"
+      normal_yaw_rad: 0.0
+
+obstacles:
+  rocks:
+    - {id: "rock_1", x: 3.5, y: -1.25, width: 0.35, length: 0.35}
+    - {id: "rock_2", x: 5.2, y: -3.5, width: 0.40, length: 0.40}
+    - {id: "rock_3", x: 6.2, y: -1.3, width: 0.30, length: 0.35}
+  craters:
+    - {id: "crater_1", x: 4.2, y: -3.4, width: 0.45, length: 0.45}
+    - {id: "crater_2", x: 5.8, y: -4.0, width: 0.50, length: 0.50}
+
+simulation:
+  num_trials: 100
+  pose_noise_xy_m: 0.03
+  pose_noise_yaw_rad: 0.02
+  wheel_slip_std: 0.04
+  max_linear_speed_mps: 0.50
+  max_angular_speed_rps: 0.80
+  dt_sec: 0.05

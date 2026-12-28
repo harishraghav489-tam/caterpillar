@@ -1,0 +1,42 @@
+waypoint_controller:
+  ros__parameters:
+    use_sim_time: true
+
+    # Configurable ROS topics & frames (ready for real hardware topics later)
+    odom_topic: /odometry/filtered
+    cmd_vel_topic: /cmd_vel
+    odom_frame: odom
+
+    # Fixed local starting pose (matches Gazebo spawn x=-3.2, y=0.0, yaw=0.0)
+    start_x: 0.0
+    start_y: 0.0
+    start_yaw: 0.0
+
+    # Robot geometry & assumed bucket reach
+    # Robot length = 1.20 m -> half-length = 0.60 m from base_footprint to front bumper.
+    # ASSUMPTION: bucket_reach_m = 0.60 m ahead of the front bumper (unknown, configurable).
+    # Stopping pose = target_x - (robot_half_length_m + bucket_reach_m) when approaching along +X.
+    robot_half_length_m: 0.60
+    bucket_reach_m: 0.60
+
+    # ASSUMED example destinations in local odom coordinates
+    # NOTE: Exact 2027 arena coordinates still need confirmation.
+    # Gazebo excavation_zone center (2.5, 1.1) -> local (5.7, 1.1).
+    # With 1.20 m total reach offset, robot stops at local (4.5, 1.1).
+    excavation_target_x: 5.7
+    excavation_target_y: 1.1
+
+    # Gazebo construction_zone center (2.5, -1.1) -> local (5.7, -1.1).
+    # With 1.20 m total reach offset, robot stops at local (4.5, -1.1).
+    construction_target_x: 5.7
+    construction_target_y: -1.1
+
+    # Motion controller tuning
+    excavation_pause_sec: 3.0
+    position_tolerance_m: 0.12
+    heading_tolerance_rad: 0.12
+    max_linear_speed: 0.45
+    max_angular_speed: 0.80
+    kp_linear: 0.80
+    kp_angular: 1.60
+    control_rate_hz: 20.0

@@ -1,0 +1,91 @@
+<?xml version="1.0"?>
+<robot name="caterpillar_robot">
+
+  <!-- Materials -->
+  <material name="caterpillar_yellow">
+    <color rgba="0.95 0.75 0.05 1.0"/>
+  </material>
+  <material name="sensor_dark">
+    <color rgba="0.15 0.15 0.15 1.0"/>
+  </material>
+  <material name="imu_blue">
+    <color rgba="0.1 0.35 0.85 1.0"/>
+  </material>
+
+  <!-- Main rectangular robot body: 1.20 m (L) x 0.50 m (W) x 0.70 m (H) -->
+  <!-- Origin is at the bottom center of the body (geometry shifted +0.35 m in Z) -->
+  <link name="base_link">
+    <inertial>
+      <origin xyz="0 0 0.35" rpy="0 0 0"/>
+      <mass value="50.0"/>
+      <!-- Solid box inertia for m=50 kg, l=1.20 m, w=0.50 m, h=0.70 m -->
+      <inertia ixx="3.0833" ixy="0.0" ixz="0.0"
+               iyy="8.0417" iyz="0.0"
+               izz="7.0417"/>
+    </inertial>
+
+    <collision>
+      <origin xyz="0 0 0.35" rpy="0 0 0"/>
+      <geometry>
+        <box size="1.20 0.50 0.70"/>
+      </geometry>
+    </collision>
+
+    <visual>
+      <origin xyz="0 0 0.35" rpy="0 0 0"/>
+      <geometry>
+        <box size="1.20 0.50 0.70"/>
+      </geometry>
+      <material name="caterpillar_yellow"/>
+    </visual>
+  </link>
+
+  <!-- Visual placeholder for front camera (no sensor plugin in Phase 1) -->
+  <link name="camera_link">
+    <inertial>
+      <origin xyz="0 0 0" rpy="0 0 0"/>
+      <mass value="0.1"/>
+      <inertia ixx="0.0001" ixy="0.0" ixz="0.0"
+               iyy="0.0001" iyz="0.0"
+               izz="0.0001"/>
+    </inertial>
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0"/>
+      <geometry>
+        <box size="0.06 0.12 0.06"/>
+      </geometry>
+      <material name="sensor_dark"/>
+    </visual>
+  </link>
+
+  <joint name="camera_joint" type="fixed">
+    <parent link="base_link"/>
+    <child link="camera_link"/>
+    <origin xyz="0.60 0.0 0.65" rpy="0 0 0"/>
+  </joint>
+
+  <!-- Visual placeholder for IMU (no sensor plugin in Phase 1) -->
+  <link name="imu_link">
+    <inertial>
+      <origin xyz="0 0 0" rpy="0 0 0"/>
+      <mass value="0.05"/>
+      <inertia ixx="0.00005" ixy="0.0" ixz="0.0"
+               iyy="0.00005" iyz="0.0"
+               izz="0.00005"/>
+    </inertial>
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0"/>
+      <geometry>
+        <box size="0.08 0.08 0.04"/>
+      </geometry>
+      <material name="imu_blue"/>
+    </visual>
+  </link>
+
+  <joint name="imu_joint" type="fixed">
+    <parent link="base_link"/>
+    <child link="imu_link"/>
+    <origin xyz="0.0 0.0 0.72" rpy="0 0 0"/>
+  </joint>
+
+</robot>

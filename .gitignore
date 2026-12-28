@@ -1,0 +1,26 @@
+# ROS 2 colcon workspace artifacts
+build/
+install/
+log/
+
+# Python cache & virtual environments
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.pytest_cache/
+.venv/
+venv/
+
+# Generated simulation outputs & temporary certificates
+caterpillar_2027/simulation/sample_run.gif
+*.pem
+*.key
+
+# IDE & OS files
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+.DS_Store

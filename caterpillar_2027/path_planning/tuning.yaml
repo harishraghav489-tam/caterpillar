@@ -1,0 +1,6 @@
+# Tuning parameters for the Phase 3 planner (costmap_astar.py) in the 2027 arena
+resolution_m: 0.10
+safety_clearance_m: 0.15
+localization_detection_error_m: 0.08
+wall_clearance_m: 0.08
+treat_unknown_as_free_test_mode: true
