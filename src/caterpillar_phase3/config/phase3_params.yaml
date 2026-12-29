@@ -141,11 +141,11 @@ mission_controller_node:
     minimum_commanded_angular_velocity: 0.05
     maximum_planning_failures: 3
     oscillation_timeout: 4.0
-    reverse_step_distance: 0.20
+    reverse_step_distance: 0.25
     reverse_step_count: 2
-    reverse_velocity: 0.08
-    maximum_reverse_distance: 0.40
+    reverse_velocity: 0.12
+    maximum_reverse_distance: 0.50
     reverse_pause_duration: 0.5
     reverse_step_timeout: 5.0
     maximum_recovery_attempts: 3
-    maximum_total_reverse_distance: 0.80
+    maximum_total_reverse_distance: 1.00

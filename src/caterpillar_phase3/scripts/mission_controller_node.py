@@ -13,6 +13,7 @@ from nav_msgs.msg import OccupancyGrid, Odometry, Path
 import rclpy
 from rclpy.node import Node
 from rclpy.qos import DurabilityPolicy, QoSProfile, ReliabilityPolicy
+from sensor_msgs.msg import Imu
 from std_msgs.msg import Int32, String
 import tf2_ros
 from visualization_msgs.msg import Marker, MarkerArray
@@ -30,6 +31,7 @@ from caterpillar_phase3.recovery_manager import (
     RecoveryConfig,
     RecoveryState,
     SafePoseHistory,
+    SlipAndHoleDetector,
     StuckDetector,
     evaluate_alternative_routes,
     nearest_obstacle_distance,
@@ -74,10 +76,14 @@ class MissionControllerNode(Node):
         self.declare_parameter('arena_yaml', default_arena)
         self.declare_parameter('frame_id', 'map')
         self.declare_parameter('odom_topic', '/odometry/filtered')
+        self.declare_parameter('wheel_odom_topic', '/wheel/odom')
         self.declare_parameter('cmd_vel_topic', '/cmd_vel')
         self.declare_parameter('controller_frequency', 30.0)
+        self.declare_parameter('minimum_linear_velocity', 0.0)
         self.declare_parameter('maximum_linear_velocity', 0.25)
+        self.declare_parameter('minimum_drive_speed', 0.0)
         self.declare_parameter('maximum_reverse_velocity', 0.10)
+        self.declare_parameter('minimum_angular_velocity', 0.0)
         self.declare_parameter('maximum_angular_velocity', 0.45)
         self.declare_parameter('minimum_lookahead_distance', 0.35)
         self.declare_parameter('maximum_lookahead_distance', 0.80)
@@ -118,12 +124,15 @@ class MissionControllerNode(Node):
             wall_clearance_m=float(rb['wall_clearance']),
         )
 
+        self.min_drive_speed = float(self.get_parameter('minimum_drive_speed').value)
         freq = float(self.get_parameter('controller_frequency').value)
         self.dt = 1.0 / freq
         self.ctrl_cfg = SmoothControllerConfig(
             controller_frequency=freq,
+            min_linear_vel=float(self.get_parameter('minimum_linear_velocity').value),
             max_linear_vel=float(self.get_parameter('maximum_linear_velocity').value),
             max_reverse_vel=float(self.get_parameter('maximum_reverse_velocity').value),
+            min_angular_vel=float(self.get_parameter('minimum_angular_velocity').value),
             max_angular_vel=float(self.get_parameter('maximum_angular_velocity').value),
             min_lookahead_m=float(self.get_parameter('minimum_lookahead_distance').value),
             max_lookahead_m=float(self.get_parameter('maximum_lookahead_distance').value),
@@ -137,9 +146,9 @@ class MissionControllerNode(Node):
 
         sp = arena_cfg['robot_spawn']
         self.start_pose = (float(sp['x']), float(sp['y']), float(sp['yaw']))
-        es, ep, cp = dest['excavation_staging'], dest['excavation_pose'], dest['construction_pose']
+        ep, cp = dest['excavation_pose'], dest['construction_pose']
+        # Drive straight to middle excavation pose and turn around ONCE (180 deg) so rear bucket faces deep corner
         self.legs = [
-            ('EXCAVATION_STAGING', (float(es['x']), float(es['y']), math.radians(float(es['yaw_deg'])))),
             ('EXCAVATION_POSE', (float(ep['x']), float(ep['y']), math.radians(float(ep['yaw_deg'])))),
             ('CONSTRUCTION_POSE', (float(cp['x']), float(cp['y']), math.radians(float(cp['yaw_deg'])))),
         ]
@@ -174,14 +183,22 @@ class MissionControllerNode(Node):
         self.declare_parameter('minimum_commanded_angular_velocity', 0.05)
         self.declare_parameter('maximum_planning_failures', 3)
         self.declare_parameter('oscillation_timeout', 4.0)
-        self.declare_parameter('reverse_step_distance', 0.20)
+        self.declare_parameter('reverse_step_distance', 0.25)
         self.declare_parameter('reverse_step_count', 2)
-        self.declare_parameter('reverse_velocity', 0.08)
-        self.declare_parameter('maximum_reverse_distance', 0.40)
+        self.declare_parameter('reverse_velocity', 0.12)
+        self.declare_parameter('maximum_reverse_distance', 0.50)
         self.declare_parameter('reverse_pause_duration', 0.5)
         self.declare_parameter('reverse_step_timeout', 5.0)
         self.declare_parameter('maximum_recovery_attempts', 3)
-        self.declare_parameter('maximum_total_reverse_distance', 0.80)
+        self.declare_parameter('maximum_total_reverse_distance', 1.00)
+        self.declare_parameter('ekf_primary', True)
+        self.declare_parameter('check_odom_on_slip', True)
+        self.declare_parameter('check_imu_on_slip', True)
+        self.declare_parameter('imu_angular_deadband', 0.0)
+        self.declare_parameter('hole_tilt_rad', 0.14)
+        self.declare_parameter('linear_slip_thresh_mps', 0.12)
+        self.declare_parameter('angular_slip_thresh_rps', 0.55)
+        self.declare_parameter('slip_debounce_s', 1.00)
         self.rec_cfg = RecoveryConfig(
             progress_timeout_s=float(self.get_parameter('progress_timeout').value),
             min_progress_dist_m=float(self.get_parameter('minimum_progress_distance').value),
@@ -201,7 +218,20 @@ class MissionControllerNode(Node):
         self.rec_state = RecoveryState.NORMAL_NAVIGATION
         self.safe_history = SafePoseHistory(max_length_m=self.rec_cfg.safe_history_max_dist_m)
         self.stuck_detector = StuckDetector(self.rec_cfg)
+        self.slip_detector = SlipAndHoleDetector(
+            hole_tilt_rad=float(self.get_parameter('hole_tilt_rad').value),
+            linear_slip_thresh_mps=float(self.get_parameter('linear_slip_thresh_mps').value),
+            angular_slip_thresh_rps=float(self.get_parameter('angular_slip_thresh_rps').value),
+            debounce_s=float(self.get_parameter('slip_debounce_s').value),
+            imu_angular_deadband=float(self.get_parameter('imu_angular_deadband').value),
+        )
         self.wheel_linear_vel: Optional[float] = None
+        self.wheel_angular_vel: Optional[float] = None
+        self.ekf_linear_vel: Optional[float] = None
+        self.ekf_angular_vel: Optional[float] = None
+        self.imu_roll: Optional[float] = None
+        self.imu_pitch: Optional[float] = None
+        self.imu_wz: Optional[float] = None
         self.rec_step_start_pose: Optional[Tuple[float, float, float]] = None
         self.rec_step_start_time_s: float = 0.0
         self.rec_step_target_dist: float = 0.0
@@ -231,6 +261,7 @@ class MissionControllerNode(Node):
         self.unsafe_pub = self.create_publisher(Path, '/controller/unsafe_trajectory', 10)
         self.debug_pub = self.create_publisher(Marker, '/controller/debug_text', 10)
         self.rec_status_pub = self.create_publisher(String, '/recovery/status', 10)
+        self.slip_status_pub = self.create_publisher(String, '/recovery/slip_status', 10)
         self.rec_attempt_pub = self.create_publisher(Int32, '/recovery/attempt_count', 10)
         self.rec_rev_path_pub = self.create_publisher(Path, '/recovery/reverse_path', 10)
         self.rec_hist_pub = self.create_publisher(Path, '/recovery/safe_pose_history', 10)
@@ -251,8 +282,10 @@ class MissionControllerNode(Node):
         self.sim_dump_pub = self.create_publisher(String, dump_stat_t, 10)
 
         latched = QoSProfile(depth=1, durability=DurabilityPolicy.TRANSIENT_LOCAL, reliability=ReliabilityPolicy.RELIABLE)
+        wheel_odom_topic = str(self.get_parameter('wheel_odom_topic').value)
         self.odom_sub = self.create_subscription(Odometry, odom_topic, self._odom_cb, 10)
-        self.wheel_sub = self.create_subscription(Odometry, '/wheel/odom', self._wheel_cb, 10)
+        self.wheel_sub = self.create_subscription(Odometry, wheel_odom_topic, self._wheel_cb, 10)
+        self.imu_sub = self.create_subscription(Imu, '/imu/data', self._imu_cb, 10)
         self.nav_sub = self.create_subscription(OccupancyGrid, '/navigation_costmap', self._nav_cb, latched)
         self.raw_sub = self.create_subscription(OccupancyGrid, '/raw_costmap', self._raw_cb, latched)
         self.path_sub = self.create_subscription(Path, '/smoothed_path', self._path_cb, 10)
@@ -275,6 +308,8 @@ class MissionControllerNode(Node):
             self.current_pose = (tx + p.x * math.cos(tyaw) - p.y * math.sin(tyaw), ty + p.x * math.sin(tyaw) + p.y * math.cos(tyaw), normalize_angle(tyaw + oyaw))
         except Exception:
             self.current_pose = (p.x + self.start_pose[0], p.y + self.start_pose[1], oyaw)
+        self.ekf_linear_vel = float(msg.twist.twist.linear.x)
+        self.ekf_angular_vel = float(msg.twist.twist.angular.z)
         self.last_odom_time = self.get_clock().now()
         if self.nav_grid is not None and self.current_pose is not None and self.rec_state == RecoveryState.NORMAL_NAVIGATION:
             self.safe_history.add(
@@ -284,6 +319,16 @@ class MissionControllerNode(Node):
 
     def _wheel_cb(self, msg: Odometry) -> None:
         self.wheel_linear_vel = float(msg.twist.twist.linear.x)
+        self.wheel_angular_vel = float(msg.twist.twist.angular.z)
+
+    def _imu_cb(self, msg: Imu) -> None:
+        q = msg.orientation
+        sinr_cosp = 2.0 * (q.w * q.x + q.y * q.z)
+        cosr_cosp = 1.0 - 2.0 * (q.x * q.x + q.y * q.y)
+        self.imu_roll = math.atan2(sinr_cosp, cosr_cosp)
+        sinp = max(-1.0, min(1.0, 2.0 * (q.w * q.y - q.z * q.x)))
+        self.imu_pitch = math.asin(sinp)
+        self.imu_wz = float(msg.angular_velocity.z)
 
     def _nav_cb(self, msg: OccupancyGrid) -> None:
         self.nav_grid = GridMap(msg.info.width, msg.info.height, msg.info.resolution, msg.info.origin.position.x, msg.info.origin.position.y, list(msg.data))
@@ -451,12 +496,23 @@ class MissionControllerNode(Node):
                 self.current_pose, self.prev_cmd, self.active_route, self.nav_grid, self.costmap_cfg, self.ctrl_cfg, self.dt
             )
             if not safe_ok and self.raw_grid is not None:
-                # Tight/complex obstacle situation: bypass inflation layer and check actual obstacles only
+                # Tight obstacle situation: check actual obstacles only when inflated map has no safe move
                 v, w, la_pt, curv, traj, safe_ok = regulated_pure_pursuit_step(
                     self.current_pose, self.prev_cmd, self.active_route, self.raw_grid, self.costmap_cfg, self.ctrl_cfg, self.dt
                 )
             self._publish_traj(traj, safe_ok, la_pt)
             if not safe_ok:
+                # Stopped at obstacle: turn using only Z-axis if safe on raw obstacle map, then replan
+                turn_g = self.raw_grid if self.raw_grid is not None else self.nav_grid
+                rx, ry, ryaw = self.current_pose
+                for delta in (0.35, -0.35):
+                    if is_turn_safe(turn_g, rx, ry, ryaw, ryaw + delta, self.costmap_cfg):
+                        self._publish_cmd(0.0, 0.40 if delta > 0 else -0.40)
+                        r = String()
+                        r.data = 'z_turn_replan'
+                        self.replan_pub.publish(r)
+                        self.state = NavState.REPLAN
+                        return
                 self._publish_cmd(0.0, 0.0)
                 self.consecutive_replans += 1
                 if self.consecutive_replans >= 3:
@@ -471,6 +527,30 @@ class MissionControllerNode(Node):
             if abs(v) > 0.01 or abs(w) > 0.01:
                 self.consecutive_replans = 0
                 self.stuck_detector.reset_planning_failures()
+            slip_hit, slip_event, slip_reason = self.slip_detector.update(
+                now_s, v, self.ekf_linear_vel, self.ekf_angular_vel,
+                self.wheel_linear_vel, self.wheel_angular_vel,
+                self.imu_roll, self.imu_pitch, self.imu_wz, intentional_stop=False,
+            )
+            s_msg = String()
+            s_msg.data = json.dumps({
+                'event': slip_event,
+                'triggered': slip_hit,
+                'roll_deg': round(math.degrees(self.imu_roll), 2) if self.imu_roll is not None else None,
+                'pitch_deg': round(math.degrees(self.imu_pitch), 2) if self.imu_pitch is not None else None,
+                'wheel_v': self.wheel_linear_vel,
+                'ekf_v': self.ekf_linear_vel,
+                'wheel_w': self.wheel_angular_vel,
+                'imu_wz': self.imu_wz,
+                'reason': slip_reason,
+            })
+            self.slip_status_pub.publish(s_msg)
+            if slip_hit:
+                self.get_logger().warn(f'[RECOVERY] {slip_reason} -> reversing 0.3-0.5 m & replanning')
+                self.slip_detector.reset()
+                self._enter_blocked(slip_reason)
+                return
+
             stuck, stuck_reason = self.stuck_detector.update(
                 self.current_pose, v, w, now_s, intentional_stop=False, wheel_v=self.wheel_linear_vel
             )
@@ -542,7 +622,7 @@ class MissionControllerNode(Node):
                 self.sim_sent = True
             if self.exc_done:
                 print('Excavating finished', flush=True)
-                self.leg_idx = 2
+                self.leg_idx = 1
                 self.state = NavState.PLAN_PATH
             return
 
@@ -575,26 +655,23 @@ class MissionControllerNode(Node):
 
         if self.rec_state == RecoveryState.STOP_ROBOT:
             self._publish_cmd(0.0, 0.0)
-            self.get_logger().info('[RECOVERY] Checking available recovery space')
-            # First check if a forward route already exists before reversing
-            route, alts, desc = evaluate_alternative_routes(self.current_pose, goal, self.nav_grid, self.costmap_cfg, raw_grid=self.raw_grid)
-            if route is not None and len(route) > 1:
-                self.rec_selected_route = route
-                self.rec_alt_routes = alts
-                self.active_route = route
-                self.rec_state = RecoveryState.RESUME_NAVIGATION
-                return
+            self.get_logger().info(
+                f'[RECOVERY] EKF check: x={rx:.2f}, y={ry:.2f}, yaw={math.degrees(ryaw):.1f}deg, '
+                f'ekf_v={self.ekf_linear_vel}, wheel_v={self.wheel_linear_vel}, imu_wz={self.imu_wz}'
+            )
+            self.slip_detector.reset()
+            self.get_logger().info('[RECOVERY] Initiating checked slight reverse before replanning')
             self.rec_state = RecoveryState.CHECK_REAR_CLEARANCE
             return
 
         if self.rec_state in (RecoveryState.CHECK_REAR_CLEARANCE, RecoveryState.CHECK_REAR_CLEARANCE_2):
             self._publish_cmd(0.0, 0.0)
             step_num = 1 if self.rec_state == RecoveryState.CHECK_REAR_CLEARANCE else 2
-            rem_cap = min(
-                self.rec_cfg.max_reverse_distance_m - self.episode_reverse_dist_m,
-                self.rec_cfg.max_total_reverse_distance_m - self.total_reverse_dist_m,
+            # Up to 0.50 m wall-safe & obstacle-safe reverse (verified by verify_rear_clearance)
+            req = 0.50
+            self.get_logger().info(
+                f'[RECOVERY] Attempt {self.recovery_attempts} (step {step_num}): wall-safe reverse target {req:.2f} m'
             )
-            req = min(self.rec_cfg.reverse_step_distance_m, max(0.0, rem_cap))
             ok, safe_d, corridor, nearest_d, reason = verify_rear_clearance(
                 self.current_pose, req, self.nav_grid, self.costmap_cfg, self.safe_history, self.rec_cfg.braking_clearance_m
             )
@@ -660,15 +737,16 @@ class MissionControllerNode(Node):
             rf.data = 'refresh'
             self.refresh_pub.publish(rf)
             if self.rec_state == RecoveryState.UPDATE_LOCALIZATION_1:
-                route, alts, _ = evaluate_alternative_routes(self.current_pose, goal, self.nav_grid, self.costmap_cfg)
+                route, alts, _ = evaluate_alternative_routes(self.current_pose, goal, self.nav_grid, self.costmap_cfg, raw_grid=self.raw_grid)
                 if route is not None:
                     self.rec_selected_route = route
                     self.rec_alt_routes = alts
-                    self.rec_state = RecoveryState.REFRESH_COSTMAP
+                    self.active_route = route
+                    self.rec_state = RecoveryState.RESUME_NAVIGATION
                 else:
                     self.rec_state = RecoveryState.CHECK_REAR_CLEARANCE_2
             else:
-                self.rec_state = RecoveryState.REFRESH_COSTMAP
+                self.rec_state = RecoveryState.SELECT_ALTERNATIVE_ROUTE
             return
 
         if self.rec_state == RecoveryState.REFRESH_COSTMAP:
@@ -684,7 +762,7 @@ class MissionControllerNode(Node):
                 self.rec_selected_route = route
                 self.rec_alt_routes = alts
                 self.active_route = route
-                self.rec_state = RecoveryState.VALIDATE_PATH
+                self.rec_state = RecoveryState.RESUME_NAVIGATION
                 self.get_logger().info(f'[RECOVERY] New path generated ({desc})')
             else:
                 self.rec_state = RecoveryState.RECOVERY_FAILED
@@ -706,13 +784,17 @@ class MissionControllerNode(Node):
 
         if self.rec_state in (RecoveryState.RECOVERY_FAILED, RecoveryState.SAFE_STOP):
             self._publish_cmd(0.0, 0.0)
-            if self.recovery_attempts < self.rec_cfg.max_recovery_attempts and self.total_reverse_dist_m < self.rec_cfg.max_total_reverse_distance_m:
-                self.rec_state = RecoveryState.NORMAL_NAVIGATION
-                self.state = NavState.REPLAN
-            else:
-                self.rec_state = RecoveryState.SAFE_STOP
-                self.state = NavState.BLOCKED
-                self.get_logger().error(f'[RECOVERY] SAFE_STOP: {self.failure_reason or "No feasible recovery route"}', throttle_duration_sec=3.0)
+            if self.rec_state == RecoveryState.RECOVERY_FAILED:
+                # Do not stop: increase attempt and retry with exponentially larger reverse (0.20 -> 0.40 -> 0.80 -> 1.60 m)
+                self.recovery_attempts += 1
+                self.episode_reverse_dist_m = 0.0
+                next_dist = min(1.60, 0.20 * (2 ** max(0, self.recovery_attempts - 1)))
+                self.get_logger().warn(f'[RECOVERY] Retrying with exponential reverse {next_dist:.2f} m (attempt {self.recovery_attempts})')
+                self.rec_state = RecoveryState.CHECK_REAR_CLEARANCE
+                return
+            self.rec_state = RecoveryState.SAFE_STOP
+            self.state = NavState.BLOCKED
+            self.get_logger().error(f'[RECOVERY] SAFE_STOP: {self.failure_reason or "No feasible recovery route"}', throttle_duration_sec=3.0)
             return
 
     def _publish_visuals(self) -> None:

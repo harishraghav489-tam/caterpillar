@@ -386,7 +386,7 @@ def heading_aware_astar(
     if not grid.is_free(*goal_cell):
         return None
 
-    # Use 0.15 m planning lattice with 3x3 footprint checks for fast 32-bin Hybrid A*
+    # Use 0.15 m planning lattice with weighted heuristic for fast & accurate Hybrid A*
     step = 0.15
     start_state = (round(sx / step), round(sy / step), _yaw_to_bin(syaw, bins), 1)
 

@@ -1,0 +1,32 @@
+# EKF-Primary Localization & Wheel-Slip / Hole Recovery Configuration
+#
+# Priority order:
+#   1. PRIMARY:   EKF filtered state (/odometry/filtered)
+#   2. SECONDARY: When wheel slip, tyre-in-hole, or stuck is detected,
+#                 cross-check IMU (/imu/data) and wheel encoder (/odom or /wheel/odom).
+
+mission_controller_node:
+  ros__parameters:
+    # Primary localization source
+    ekf_primary: true
+    odom_topic: /odometry/filtered
+    localization_timeout_sec: 0.75
+
+    # Secondary verification sources checked on slip / stuck / recovery
+    check_odom_on_slip: true
+    check_imu_on_slip: true
+    imu_topic: /imu/data
+    imu_angular_deadband: 0.0
+
+    # Slip & tyre-in-hole detection thresholds
+    hole_tilt_rad: 0.14               # ~8 deg roll/pitch = tyre dropped in hole
+    linear_slip_thresh_mps: 0.12      # |wheel_v - ekf_v| threshold (m/s)
+    angular_slip_thresh_rps: 0.55     # |wheel_w - imu_wz| threshold (skid-steer safe)
+    slip_debounce_s: 1.00             # sustained duration before triggering recovery
+
+    # Exponential reverse recovery parameters (0.20 -> 0.40 -> 0.80 -> 1.60 m)
+    reverse_step_distance: 0.20
+    reverse_max_exponential_distance: 1.60
+    reverse_velocity: 0.12
+    reverse_pause_duration: 0.5
+    reverse_step_timeout: 5.0

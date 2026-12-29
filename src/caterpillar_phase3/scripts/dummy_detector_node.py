@@ -51,6 +51,7 @@ class DummyDetectorNode(Node):
         self.declare_parameter('demo_hazard_delay_sec', 10.0)
         self.declare_parameter('demo_hazard_spec', 'R_dyn_1,rock,4.0,-1.5,0.35,0.35')
         self.declare_parameter('spawn_demo_in_gazebo', True)
+        self.declare_parameter('use_dummy_obstacles', True)
 
         self.mode_type = str(self.get_parameter('perception_mode').value).lower()
         self.detection_mode = str(self.get_parameter('detection_mode').value).upper()
@@ -65,7 +66,11 @@ class DummyDetectorNode(Node):
 
         cfg = load_arena_config(str(self.get_parameter('arena_yaml').value))
         self.arena_mode = str(cfg.get('mode', 'REFERENCE')).upper()
-        rocks, craters = get_hazards_for_mode(cfg)
+        use_dummy = bool(self.get_parameter('use_dummy_obstacles').value)
+        if use_dummy:
+            rocks, craters = get_hazards_for_mode(cfg)
+        else:
+            rocks, craters = [], []
 
         self.truth_hazards: List[SimHazardTruth] = [
             SimHazardTruth(str(r['id']), 'rock', float(r['x']), float(r['y']), float(r['diameter']), float(r['diameter']))

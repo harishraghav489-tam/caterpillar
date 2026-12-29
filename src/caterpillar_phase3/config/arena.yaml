@@ -64,18 +64,18 @@ robot:
   rear_overhang: 0.650
   left_extent: 0.300
   right_extent: 0.300
-  safety_margin: 0.04
+  safety_margin: 0.06
   localization_uncertainty: 0.02
   detection_uncertainty: 0.01
   tracking_error: 0.01
-  wall_clearance: 0.04
-  heading_bins: 32
+  wall_clearance: 0.05
+  heading_bins: 16
 
 # Example navigation poses (map frame)
 destinations:
-  excavation_staging: {x: 6.80, y: -1.95, yaw_deg: 180.0}
-  excavation_pose:    {x: 7.70, y: -1.95, yaw_deg: 180.0}
-  rear_bucket_target: {x: 8.35, y: -1.95}
+  excavation_staging: {x: 7.75, y: -2.05, yaw_deg: 180.0}
+  excavation_pose:    {x: 7.75, y: -2.05, yaw_deg: 180.0}
+  rear_bucket_target: {x: 8.40, y: -2.05}
   construction_pose:  {x: 1.00, y: -3.65, yaw_deg: 180.0}
   candidate_digging_points:
     - {id: "E1", x: 8.25, y: -0.75}
@@ -84,21 +84,20 @@ destinations:
     - {id: "E4", x: 8.25, y: -3.40}
     - {id: "E5", x: 8.25, y: -4.25}
 
-# Reference rocks (approximate simulation positions, not official event coords)
+# Constant reference obstacles matching the attached CAC 2027 arena diagram
+# 9 rocks (30 cm = 0.30 m diameter) + 3 craters (50 cm = 0.50 m diameter)
 rocks:
-  - {id: "R1", x: 0.36, y: -2.70, diameter: 0.35, height: 0.28}
-  - {id: "R2", x: 2.65, y: -0.78, diameter: 0.36, height: 0.30}
-  - {id: "R3", x: 7.12, y: -0.50, diameter: 0.34, height: 0.26}
-  - {id: "R4", x: 5.10, y: -4.42, diameter: 0.38, height: 0.32}
-  - {id: "R5", x: 5.75, y: -3.96, diameter: 0.35, height: 0.28}
-  - {id: "R6", x: 6.55, y: -3.50, diameter: 0.32, height: 0.25}
-  - {id: "R7", x: 8.07, y: -0.95, diameter: 0.34, height: 0.27}
-  - {id: "R8", x: 8.75, y: -0.62, diameter: 0.30, height: 0.24}
-  - {id: "R9", x: 8.02, y: -4.46, diameter: 0.36, height: 0.29}
+  - {id: "R1", x: 0.36, y: -2.70, diameter: 0.30, height: 0.25}
+  - {id: "R2", x: 2.65, y: -0.78, diameter: 0.30, height: 0.25}
+  - {id: "R3", x: 6.20, y: -0.50, diameter: 0.30, height: 0.25}
+  - {id: "R4", x: 3.10, y: -4.42, diameter: 0.30, height: 0.25}
+  - {id: "R5", x: 3.75, y: -3.96, diameter: 0.30, height: 0.25}
+  - {id: "R6", x: 5.30, y: -3.50, diameter: 0.30, height: 0.25}
+  - {id: "R7", x: 7.95, y: -0.95, diameter: 0.30, height: 0.25}
+  - {id: "R8", x: 8.70, y: -0.55, diameter: 0.30, height: 0.25}
+  - {id: "R9", x: 7.85, y: -4.45, diameter: 0.30, height: 0.25}
 
-# Reference craters (approximate simulation positions, physical depressions)
 craters:
-  - {id: "C1", x: 4.55, y: -0.50, diameter: 0.45, depth: 0.12}
-  - {id: "C2", x: 4.44, y: -2.70, diameter: 0.48, depth: 0.12}
-  - {id: "C3", x: 3.20, y: -3.10, diameter: 0.46, depth: 0.12}
-  - {id: "C4", x: 8.73, y: -2.75, diameter: 0.44, depth: 0.10}
+  - {id: "C1", x: 4.40, y: -0.50, diameter: 0.50, depth: 0.12}
+  - {id: "C2", x: 4.35, y: -2.70, diameter: 0.50, depth: 0.12}
+  - {id: "C3", x: 8.65, y: -2.65, diameter: 0.50, depth: 0.12}

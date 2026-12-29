@@ -44,6 +44,7 @@ class CostmapNode(Node):
         self.declare_parameter('association_radius_m', 0.45)
 
         arena_cfg = load_arena_config(str(self.get_parameter('arena_yaml').value))
+        self.arena_cfg = arena_cfg
         self.frame_id = str(self.get_parameter('frame_id').value)
         det_topic = str(self.get_parameter('detections_topic').value)
         rate_hz = float(self.get_parameter('update_rate_hz').value)
@@ -83,6 +84,8 @@ class CostmapNode(Node):
         self.rock_marker_pub = self.create_publisher(MarkerArray, '/obstacle_markers', 10)
         self.crater_marker_pub = self.create_publisher(MarkerArray, '/crater_markers', 10)
         self.inflation_pub = self.create_publisher(MarkerArray, '/costmap/inflation_boxes', 10)
+        self.arena_zones_pub = self.create_publisher(MarkerArray, '/arena_zone_markers', 10)
+        self.dist_pub = self.create_publisher(String, '/perception/obstacle_distances', 10)
 
         self.det_sub = self.create_subscription(String, det_topic, self._detections_cb, 10)
         self.failed_sub = self.create_subscription(String, '/recovery/failed_approach', self._failed_cb, 10)
@@ -106,9 +109,22 @@ class CostmapNode(Node):
                 self.get_logger().warn(f'[MAPPING] tf2 lookup {self.frame_id}<-{frame_id} failed: {exc}', throttle_duration_sec=2.0)
                 raise
 
-        ox = float(det.get('optical_x', -float(det.get('rel_y', 0.0))))
-        oy = float(det.get('optical_y', 0.0))
-        oz = float(det.get('optical_z', float(det.get('rel_x', 0.0))))
+        if 'optical_x' in det or 'optical_z' in det:
+            ox = float(det.get('optical_x', 0.0))
+            oy = float(det.get('optical_y', 0.0))
+            oz = float(det.get('optical_z', 0.0))
+        elif 'rel_x' in det or 'rel_y' in det:
+            ox = -float(det.get('rel_y', 0.0))
+            oy = 0.0
+            oz = float(det.get('rel_x', 0.0))
+        elif 'distance' in det:
+            dist = float(det['distance'])
+            bearing = float(det['bearing']) if 'bearing' in det else math.radians(float(det.get('bearing_deg', 0.0)))
+            ox = -(dist * math.sin(bearing))
+            oy = 0.0
+            oz = dist * math.cos(bearing)
+        else:
+            raise ValueError('Detection missing optical_x/z, rel_x/y, or distance')
 
         # Apply quaternion rotation + translation from tf2 TransformStamped
         q = tf.transform.rotation
@@ -132,9 +148,14 @@ class CostmapNode(Node):
         except (ValueError, json.JSONDecodeError):
             return
 
+        dist_summary = []
         for d in detections:
             d_frame = str(d.get('frame_id', frame_id))
             d_stamp = float(d.get('timestamp', stamp_sec))
+            if 'distance' in d:
+                dist_val = float(d['distance'])
+                if dist_val <= 0.0 or dist_val > 5.0:
+                    continue
             try:
                 mx, my = self._transform_to_map(d, d_frame, d_stamp)
             except Exception:
@@ -150,9 +171,16 @@ class CostmapNode(Node):
                 stamp_sec=d_stamp,
                 preferred_id=str(d.get('id', '')),
             )
+            if 'distance' in d:
+                dist_summary.append({'id': hid, 'type': str(d['type']), 'distance_m': round(float(d['distance']), 3)})
             if is_new:
                 self.dirty = True
-                self.get_logger().info(f'[MAPPING] Obstacle {hid} added to costmap at ({mx:.2f}, {my:.2f})')
+                d_txt = f" | dist={float(d['distance']):.2f}m" if 'distance' in d else ''
+                self.get_logger().info(f'[MAPPING] Obstacle {hid} added to costmap at ({mx:.2f}, {my:.2f}){d_txt}')
+        if dist_summary:
+            dmsg = String()
+            dmsg.data = json.dumps({'stamp_sec': stamp_sec, 'obstacles': dist_summary})
+            self.dist_pub.publish(dmsg)
 
     def _to_msg(self, grid: GridMap, stamp) -> OccupancyGrid:
         msg = OccupancyGrid()
@@ -262,6 +290,63 @@ class CostmapNode(Node):
         self.costmap_pub.publish(nav_msg)
         self.inf_layer_pub.publish(inf_msg)
         self._publish_markers(hazards, self.cached_layers.inflation_boxes, stamp)
+        self._publish_arena_zones(stamp)
+
+    def _publish_arena_zones(self, stamp) -> None:
+        arr = MarkerArray()
+        zones = [
+            ('starting_zone', self.arena_cfg['starting_zone'], (0.35, 0.85, 0.35, 0.35), 0.004),
+            ('construction_zone', self.arena_cfg['construction_zone'], (0.30, 0.65, 0.95, 0.35), 0.004),
+            ('excavation_zone', self.arena_cfg['excavation_zone'], (0.95, 0.45, 0.65, 0.35), 0.004),
+        ]
+        mid = 0
+        for name, z, rgba, z_pos in zones:
+            m = Marker()
+            m.header.frame_id, m.header.stamp = self.frame_id, stamp
+            m.ns, m.id, m.type, m.action = 'arena_zones', mid, Marker.CUBE, Marker.ADD
+            mid += 1
+            m.pose.position.x = 0.5 * (float(z['x_min']) + float(z['x_max']))
+            m.pose.position.y = 0.5 * (float(z['y_min']) + float(z['y_max']))
+            m.pose.position.z = z_pos
+            m.pose.orientation.w = 1.0
+            m.scale.x = float(z['x_max']) - float(z['x_min'])
+            m.scale.y = float(z['y_max']) - float(z['y_min'])
+            m.scale.z = 0.008
+            m.color.r, m.color.g, m.color.b, m.color.a = rgba
+            arr.markers.append(m)
+
+        berm = self.arena_cfg['berm']
+        bm = Marker()
+        bm.header.frame_id, bm.header.stamp = self.frame_id, stamp
+        bm.ns, bm.id, bm.type, bm.action = 'arena_zones', mid, Marker.CUBE, Marker.ADD
+        mid += 1
+        bm.pose.position.x, bm.pose.position.y, bm.pose.position.z = float(berm['x']), float(berm['y']), 0.01
+        bm.pose.orientation.w = 1.0
+        bm.scale.x, bm.scale.y, bm.scale.z = float(berm['length']), float(berm['width']), 0.012
+        bm.color.r, bm.color.g, bm.color.b, bm.color.a = (0.95, 0.95, 0.95, 0.65)
+        arr.markers.append(bm)
+
+        # Arena outer boundary walls (9 m x 5 m)
+        ar = self.arena_cfg['arena']
+        L, W = float(ar['length']), float(ar['width'])
+        walls = [
+            (L / 2.0, 0.03, L, 0.06),
+            (L / 2.0, -W - 0.03, L, 0.06),
+            (-0.03, -W / 2.0, 0.06, W),
+            (L + 0.03, -W / 2.0, 0.06, W),
+        ]
+        for wx, wy, sx, sy in walls:
+            wm = Marker()
+            wm.header.frame_id, wm.header.stamp = self.frame_id, stamp
+            wm.ns, wm.id, wm.type, wm.action = 'arena_walls', mid, Marker.CUBE, Marker.ADD
+            mid += 1
+            wm.pose.position.x, wm.pose.position.y, wm.pose.position.z = wx, wy, 0.12
+            wm.pose.orientation.w = 1.0
+            wm.scale.x, wm.scale.y, wm.scale.z = sx, sy, 0.24
+            wm.color.r, wm.color.g, wm.color.b, wm.color.a = (0.75, 0.65, 0.50, 0.85)
+            arr.markers.append(wm)
+
+        self.arena_zones_pub.publish(arr)
 
 
 def main(args=None) -> None:

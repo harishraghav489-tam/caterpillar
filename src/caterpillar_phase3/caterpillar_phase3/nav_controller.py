@@ -20,8 +20,10 @@ class SmoothControllerConfig:
     """Parameters for Regulated Pure Pursuit, acceleration limits, and rollout."""
 
     controller_frequency: float = 30.0
+    min_linear_vel: float = 0.0
     max_linear_vel: float = 0.25
     max_reverse_vel: float = 0.10
+    min_angular_vel: float = 0.0
     max_angular_vel: float = 0.45
     min_lookahead_m: float = 0.35
     max_lookahead_m: float = 0.80
@@ -206,7 +208,9 @@ def regulated_pure_pursuit_step(
     # Large heading correction (> ~66 deg): prefer a tight simultaneous forward-turn arc if safe, else rotate in place
     if abs(heading_to_la) > 1.15:
         w_turn = clamp(1.2 * heading_to_la, -ctrl_cfg.max_angular_vel, ctrl_cfg.max_angular_vel)
-        v_arc = -0.08 if is_rev else 0.12
+        if ctrl_cfg.min_angular_vel > 0.0 and abs(w_turn) < ctrl_cfg.min_angular_vel:
+            w_turn = math.copysign(min(ctrl_cfg.min_angular_vel, ctrl_cfg.max_angular_vel), w_turn)
+        v_arc = -0.08 if is_rev else max(0.12, ctrl_cfg.min_linear_vel)
         ok_arc, _ = predict_trajectory_safe(pose, v_arc, w_turn, grid, costmap_cfg, horizon_s=0.40)
         if ok_arc:
             v_raw = v_arc
@@ -226,8 +230,12 @@ def regulated_pure_pursuit_step(
         dist_goal = math.hypot(route[-1].x - rx, route[-1].y - ry)
         goal_scale = clamp(dist_goal / 0.50, 0.25, 1.0)
         v_mag = max_spd * curv_scale * goal_scale
+        if not is_rev and ctrl_cfg.min_linear_vel > 0.0 and dist_goal > 0.25:
+            v_mag = clamp(v_mag, min(ctrl_cfg.min_linear_vel, max_spd), max_spd)
         v_raw = -v_mag if is_rev else v_mag
         w_raw = clamp(abs(v_raw) * curvature * (-1.0 if is_rev else 1.0), -ctrl_cfg.max_angular_vel, ctrl_cfg.max_angular_vel)
+        if ctrl_cfg.min_angular_vel > 0.0 and abs(w_raw) > 0.02 and abs(w_raw) < ctrl_cfg.min_angular_vel:
+            w_raw = math.copysign(min(ctrl_cfg.min_angular_vel, ctrl_cfg.max_angular_vel), w_raw)
 
     # 5. Apply acceleration / deceleration limits
     dv_max = (ctrl_cfg.max_lin_accel if abs(v_raw) >= abs(prev_v) else ctrl_cfg.max_lin_decel) * dt
@@ -235,8 +243,8 @@ def regulated_pure_pursuit_step(
     dw_max = ctrl_cfg.max_ang_accel * dt
     w_cmd = clamp(w_raw, prev_w - dw_max, prev_w + dw_max)
 
-    # 6. Predictive collision check over stopping-distance horizon (0.35..0.65 s)
-    horizon = clamp(stopping_distance(v_cmd, ctrl_cfg) / max(abs(v_cmd), 0.15), 0.35, 0.65)
+    # 6. Predictive collision check over stopping-distance horizon (0.65..1.00 s)
+    horizon = clamp(stopping_distance(v_cmd, ctrl_cfg) / max(abs(v_cmd), 0.15), 0.65, 1.00)
     safe_ok, traj = predict_trajectory_safe(pose, v_cmd, w_cmd, grid, costmap_cfg, horizon_s=horizon)
     if not safe_ok:
         w_turn = clamp(1.2 * heading_to_la, -ctrl_cfg.max_angular_vel, ctrl_cfg.max_angular_vel)
@@ -247,15 +255,13 @@ def regulated_pure_pursuit_step(
             (v_cmd * 0.25, w_cmd),
             (v_cmd * 0.5, 0.0),
             (0.0, w_turn),
-            (-0.08, 0.0),
-            (-0.08, 0.25 if w_turn >= 0 else -0.25),
-            (-0.08, -0.25 if w_turn >= 0 else 0.25),
             (0.0, -w_turn),
         )
         for v_try, w_try in candidates:
             if abs(v_try) < 1e-4 and abs(w_try) < 1e-4:
                 continue
-            ok_try, traj_try = predict_trajectory_safe(pose, v_try, w_try, grid, costmap_cfg, horizon_s=0.35)
+            h_try = 0.25 if abs(v_try) < 1e-4 else 0.35
+            ok_try, traj_try = predict_trajectory_safe(pose, v_try, w_try, grid, costmap_cfg, horizon_s=h_try)
             if ok_try:
                 return v_try, w_try, (lx, ly), curvature, traj_try, True
         return 0.0, 0.0, (lx, ly), curvature, traj, False

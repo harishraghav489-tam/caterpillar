@@ -46,15 +46,15 @@ class RecoveryConfig:
     max_planning_failures: int = 3
     oscillation_timeout_s: float = 4.0
 
-    reverse_step_distance_m: float = 0.20
+    reverse_step_distance_m: float = 0.25
     reverse_step_count: int = 2
-    reverse_velocity_mps: float = 0.08
-    max_reverse_distance_m: float = 0.40
+    reverse_velocity_mps: float = 0.12
+    max_reverse_distance_m: float = 0.50
     reverse_pause_duration_s: float = 0.5
     reverse_step_timeout_s: float = 5.0
 
     max_recovery_attempts: int = 3
-    max_total_reverse_distance_m: float = 0.80
+    max_total_reverse_distance_m: float = 1.00
     safe_history_max_dist_m: float = 2.0
     braking_clearance_m: float = 0.06
     failed_approach_radius_m: float = 0.45
@@ -125,6 +125,7 @@ class StuckDetector:
         self.planning_failures: int = 0
         self.last_blocking_pt: Optional[Tuple[float, float]] = None
         self.same_blocker_hits: int = 0
+        self._zero_vx_since_s: Optional[float] = None
 
     def reset_progress(self, pose: Optional[Tuple[float, float, float]] = None, now_s: Optional[float] = None) -> None:
         self.anchor_pose = pose
@@ -133,6 +134,7 @@ class StuckDetector:
         self.osc_start_s = None
         self.last_w_sign = 0
         self.sign_switches = 0
+        self._zero_vx_since_s = None
 
     def record_planning_failure(self, blocker_pt: Optional[Tuple[float, float]] = None) -> None:
         self.planning_failures += 1
@@ -163,18 +165,13 @@ class StuckDetector:
         if self.planning_failures >= self.cfg.max_planning_failures:
             return True, f'Planner failed {self.planning_failures} consecutive times'
 
-        moving_cmd = (abs(cmd_v) >= self.cfg.min_commanded_vel) or (abs(cmd_w) >= self.cfg.min_commanded_angular_vel)
-        if not moving_cmd:
-            self.reset_progress(pose, now_s)
-            return False, ''
+        # Track continuous zero-vx oscillation (do NOT reset when cmd_w crosses through 0.0)
+        if abs(cmd_v) < 0.02:
+            if self._zero_vx_since_s is None and abs(cmd_w) >= 0.05:
+                self._zero_vx_since_s = now_s
+        else:
+            self._zero_vx_since_s = None
 
-        if self.anchor_pose is None or self.anchor_time_s is None:
-            self.anchor_pose = pose
-            self.anchor_time_s = now_s
-            self.cmd_active_since_s = now_s
-            return False, ''
-
-        # Track left/right oscillation without net forward progress
         w_sign = 1 if cmd_w > 0.08 else (-1 if cmd_w < -0.08 else 0)
         if w_sign != 0 and self.last_w_sign != 0 and w_sign != self.last_w_sign:
             self.sign_switches += 1
@@ -182,6 +179,21 @@ class StuckDetector:
                 self.osc_start_s = now_s
         if w_sign != 0:
             self.last_w_sign = w_sign
+
+        if self._zero_vx_since_s is not None and self.sign_switches >= 1 and (now_s - self._zero_vx_since_s) >= 2.5:
+            return True, 'Oscillating left/right without movement -> reversing up to 0.5 m'
+
+        moving_cmd = (abs(cmd_v) >= self.cfg.min_commanded_vel) or (abs(cmd_w) >= self.cfg.min_commanded_angular_vel)
+        if not moving_cmd:
+            if self._zero_vx_since_s is None:
+                self.reset_progress(pose, now_s)
+            return False, ''
+
+        if self.anchor_pose is None or self.anchor_time_s is None:
+            self.anchor_pose = pose
+            self.anchor_time_s = now_s
+            self.cmd_active_since_s = now_s
+            return False, ''
 
         dist_moved = math.hypot(pose[0] - self.anchor_pose[0], pose[1] - self.anchor_pose[1])
         yaw_moved = abs(normalize_angle(pose[2] - self.anchor_pose[2]))
@@ -191,6 +203,12 @@ class StuckDetector:
             self.anchor_time_s = now_s
             self.sign_switches = 0
             self.osc_start_s = None
+            return False, ''
+
+        # Active monotonic turning (not oscillating left/right) counts as progress
+        if yaw_moved >= 0.15 and self.sign_switches < 2:
+            self.anchor_pose = pose
+            self.anchor_time_s = now_s
             return False, ''
 
         if self.osc_start_s is not None and self.sign_switches >= 2 and (now_s - self.osc_start_s) >= 2.0:
@@ -207,6 +225,85 @@ class StuckDetector:
             return True, 'Left/right steering oscillation without progress'
 
         return False, ''
+
+
+
+class SlipAndHoleDetector:
+    """Detects tyre-in-hole tilt and linear/angular wheel slip from IMU + encoders + EKF."""
+
+    def __init__(
+        self,
+        hole_tilt_rad: float = 0.14,
+        linear_slip_thresh_mps: float = 0.12,
+        angular_slip_thresh_rps: float = 0.55,
+        debounce_s: float = 1.00,
+        imu_angular_deadband: float = 0.0,
+    ) -> None:
+        self.hole_tilt_rad = hole_tilt_rad
+        self.linear_slip_thresh_mps = linear_slip_thresh_mps
+        self.angular_slip_thresh_rps = angular_slip_thresh_rps
+        self.debounce_s = debounce_s
+        self.imu_angular_deadband = imu_angular_deadband
+        self._since_s: Optional[float] = None
+        self._last_event: str = 'NONE'
+
+    def reset(self) -> None:
+        self._since_s = None
+        self._last_event = 'NONE'
+
+    def update(
+        self,
+        now_s: float,
+        cmd_v: float,
+        ekf_v: Optional[float],
+        ekf_w: Optional[float],
+        wheel_v: Optional[float],
+        wheel_w: Optional[float],
+        imu_roll: Optional[float],
+        imu_pitch: Optional[float],
+        imu_wz: Optional[float],
+        intentional_stop: bool = False,
+    ) -> Tuple[bool, str, str]:
+        """Return (triggered, event_type, reason) after debounce_s."""
+        if intentional_stop:
+            self.reset()
+            return False, 'NONE', ''
+
+        event = 'NONE'
+        reason = ''
+
+        if imu_roll is not None and imu_pitch is not None:
+            if abs(imu_roll) >= self.hole_tilt_rad or abs(imu_pitch) >= self.hole_tilt_rad:
+                event = 'TYRE_IN_HOLE'
+                reason = (
+                    f'Tyre stuck/tilted in hole (roll={math.degrees(imu_roll):.1f}deg, '
+                    f'pitch={math.degrees(imu_pitch):.1f}deg)'
+                )
+
+        if event == 'NONE' and wheel_w is not None and imu_wz is not None:
+            imu_wz_clean = 0.0 if abs(imu_wz) <= self.imu_angular_deadband else imu_wz
+            if (abs(wheel_w) > 0.15 or abs(imu_wz_clean) > 0.15) and abs(wheel_w - imu_wz_clean) >= self.angular_slip_thresh_rps:
+                event = 'WHEEL_SLIP_ANGULAR'
+                reason = f'Angular wheel slip (wheel_w={wheel_w:.2f}, imu_wz={imu_wz_clean:.3f} rad/s)'
+
+        if event == 'NONE' and wheel_v is not None and ekf_v is not None and abs(cmd_v) >= 0.08:
+            if abs(wheel_v - ekf_v) >= self.linear_slip_thresh_mps:
+                event = 'WHEEL_SLIP_LINEAR'
+                reason = f'Linear wheel slip (wheel_v={wheel_v:.2f}, ekf_v={ekf_v:.2f} m/s)'
+
+        if event == 'NONE':
+            self.reset()
+            return False, 'NONE', ''
+
+        if event != self._last_event or self._since_s is None:
+            self._last_event = event
+            self._since_s = now_s
+            return False, event, reason
+
+        if (now_s - self._since_s) >= self.debounce_s:
+            return True, event, reason
+
+        return False, event, reason
 
 
 def nearest_obstacle_distance(grid: GridMap, x: float, y: float, search_radius_m: float = 2.0) -> float:
@@ -319,16 +416,18 @@ def evaluate_alternative_routes(
                 candidates.append((cost, sm, f'{side} [{label_prefix}]'))
                 break
 
-    # Option C/E: check small safe turn-in-place or wider step before planning
-    rx, ry, ryaw = pose
-    for delta, opt_name in ((0.45, 'Option E (Rotate left)'), (-0.45, 'Option E (Rotate right)')):
-        nyaw = normalize_angle(ryaw + delta)
-        if is_turn_safe(grid, rx, ry, ryaw, nyaw, costmap_cfg):
-            r_turn = heading_aware_astar(grid, (rx, ry, nyaw), goal, costmap_cfg)
-            if r_turn is not None:
-                sm = smooth_and_resample_path(r_turn, grid, costmap_cfg, sample_spacing=0.05)
-                cost = 0.4 + sum(math.hypot(sm[i].x - sm[i - 1].x, sm[i].y - sm[i - 1].y) for i in range(1, len(sm)))
-                candidates.append((cost, sm, opt_name))
+    # Option C/E: only check small safe turn-in-place if primary A* failed
+    if not candidates:
+        rx, ry, ryaw = pose
+        for delta, opt_name in ((0.45, 'Option E (Rotate left)'), (-0.45, 'Option E (Rotate right)')):
+            nyaw = normalize_angle(ryaw + delta)
+            if is_turn_safe(grid, rx, ry, ryaw, nyaw, costmap_cfg):
+                r_turn = heading_aware_astar(grid, (rx, ry, nyaw), goal, costmap_cfg)
+                if r_turn is not None:
+                    sm = smooth_and_resample_path(r_turn, grid, costmap_cfg, sample_spacing=0.05)
+                    cost = 0.4 + sum(math.hypot(sm[i].x - sm[i - 1].x, sm[i].y - sm[i - 1].y) for i in range(1, len(sm)))
+                    candidates.append((cost, sm, opt_name))
+                    break
 
     if not candidates:
         return None, [], 'No feasible alternative route'
