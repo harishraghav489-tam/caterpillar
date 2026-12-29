@@ -1,0 +1,288 @@
+<?xml version="1.0"?>
+<robot name="caterpillar_robot" xmlns:xacro="http://www.ros.org/wiki/xacro">
+
+  <!-- Load centralized robot geometry & mechanism parameters -->
+  <xacro:property name="geom_file" value="$(find caterpillar_phase2)/config/robot_geometry.yaml"/>
+  <xacro:property name="g" value="${xacro.load_yaml(geom_file)}"/>
+
+  <xacro:property name="chassis_l" value="${g['robot_length']}"/>
+  <xacro:property name="chassis_w" value="${g['robot_width']}"/>
+  <xacro:property name="chassis_h" value="${g['robot_height'] - g['wheel_radius']}"/>
+  <xacro:property name="wheel_r" value="${g['wheel_radius']}"/>
+  <xacro:property name="wheel_w" value="${g['wheels']['width']}"/>
+  <xacro:property name="wheel_track" value="${g['wheel_track']}"/>
+
+  <xacro:property name="total_mass" value="${g['mass']['loaded_robot_mass'] if g['mass']['use_loaded_mass'] else g['mass']['empty_robot_mass']}"/>
+  <xacro:property name="chassis_mass" value="${total_mass - 12.0}"/>
+
+  <!-- Materials matching physical robot appearance -->
+  <material name="aluminium_chassis"><color rgba="0.78 0.80 0.82 1.0"/></material>
+  <material name="wheel_rubber"><color rgba="0.14 0.14 0.14 1.0"/></material>
+  <material name="conveyor_dark"><color rgba="0.25 0.27 0.30 1.0"/></material>
+  <material name="bucket_white"><color rgba="0.95 0.95 0.95 1.0"/></material>
+  <material name="hopper_steel"><color rgba="0.48 0.52 0.56 1.0"/></material>
+  <material name="chute_silver"><color rgba="0.70 0.72 0.75 1.0"/></material>
+  <material name="camera_black"><color rgba="0.10 0.10 0.12 1.0"/></material>
+  <material name="imu_blue"><color rgba="0.12 0.40 0.85 1.0"/></material>
+
+  <!-- ====================================================================== -->
+  <!-- BASE_LINK: midpoint between front and rear axles (z = wheel_radius)    -->
+  <!-- ====================================================================== -->
+  <link name="base_link">
+    <inertial>
+      <origin xyz="0 0 ${chassis_h / 2.0}" rpy="0 0 0"/>
+      <mass value="${chassis_mass}"/>
+      <inertia
+        ixx="${(1.0/12.0) * chassis_mass * (chassis_w*chassis_w + chassis_h*chassis_h)}"
+        ixy="0.0" ixz="0.0"
+        iyy="${(1.0/12.0) * chassis_mass * (chassis_l*chassis_l + chassis_h*chassis_h)}"
+        iyz="0.0"
+        izz="${(1.0/12.0) * chassis_mass * (chassis_l*chassis_l + chassis_w*chassis_w)}"/>
+    </inertial>
+    <collision>
+      <origin xyz="0 0 ${chassis_h / 2.0}" rpy="0 0 0"/>
+      <geometry><box size="${chassis_l} ${chassis_w} ${chassis_h * 0.55}"/></geometry>
+    </collision>
+    <visual>
+      <origin xyz="0 0 ${chassis_h * 0.28}" rpy="0 0 0"/>
+      <geometry><box size="${chassis_l} ${chassis_w} ${chassis_h * 0.45}"/></geometry>
+      <material name="aluminium_chassis"/>
+    </visual>
+  </link>
+
+  <!-- ====================================================================== -->
+  <!-- FOUR SKID-STEER WHEELS (+Y axis: positive rotation = forward +X)       -->
+  <!-- ====================================================================== -->
+  <xacro:macro name="skid_wheel" params="name wx wy wz">
+    <link name="${name}">
+      <inertial>
+        <origin xyz="0 0 0" rpy="1.5707963267948966 0 0"/>
+        <mass value="3.0"/>
+        <inertia
+          ixx="${(1.0/12.0) * 3.0 * (3.0*wheel_r*wheel_r + wheel_w*wheel_w)}"
+          ixy="0.0" ixz="0.0"
+          iyy="${(1.0/12.0) * 3.0 * (3.0*wheel_r*wheel_r + wheel_w*wheel_w)}"
+          iyz="0.0"
+          izz="${0.5 * 3.0 * wheel_r * wheel_r}"/>
+      </inertial>
+      <collision>
+        <origin xyz="0 0 0" rpy="1.5707963267948966 0 0"/>
+        <geometry><cylinder radius="${wheel_r}" length="${wheel_w}"/></geometry>
+      </collision>
+      <visual>
+        <origin xyz="0 0 0" rpy="1.5707963267948966 0 0"/>
+        <geometry><cylinder radius="${wheel_r}" length="${wheel_w}"/></geometry>
+        <material name="wheel_rubber"/>
+      </visual>
+    </link>
+    <joint name="${name}_joint" type="continuous">
+      <parent link="base_link"/>
+      <child link="${name}"/>
+      <origin xyz="${wx} ${wy} ${wz}" rpy="0 0 0"/>
+      <axis xyz="0 1 0"/>
+    </joint>
+    <gazebo reference="${name}">
+      <mu1>1.2</mu1>
+      <mu2>0.8</mu2>
+    </gazebo>
+  </xacro:macro>
+
+  <xacro:skid_wheel name="front_left_wheel"  wx="${g['wheels']['front_left']['x']}"  wy="${g['wheels']['front_left']['y']}"  wz="${g['wheels']['front_left']['z']}"/>
+  <xacro:skid_wheel name="front_right_wheel" wx="${g['wheels']['front_right']['x']}" wy="${g['wheels']['front_right']['y']}" wz="${g['wheels']['front_right']['z']}"/>
+  <xacro:skid_wheel name="rear_left_wheel"   wx="${g['wheels']['rear_left']['x']}"   wy="${g['wheels']['rear_left']['y']}"   wz="${g['wheels']['rear_left']['z']}"/>
+  <xacro:skid_wheel name="rear_right_wheel"  wx="${g['wheels']['rear_right']['x']}"  wy="${g['wheels']['rear_right']['y']}"  wz="${g['wheels']['rear_right']['z']}"/>
+
+  <!-- ====================================================================== -->
+  <!-- SENSORS: IMU & FRONT CAMERA (+ REP-103 OPTICAL FRAME)                  -->
+  <!-- ====================================================================== -->
+  <link name="imu_link">
+    <inertial>
+      <origin xyz="0 0 0" rpy="0 0 0"/>
+      <mass value="0.05"/>
+      <inertia ixx="0.00005" ixy="0.0" ixz="0.0" iyy="0.00005" iyz="0.0" izz="0.00005"/>
+    </inertial>
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0"/>
+      <geometry><box size="0.06 0.06 0.03"/></geometry>
+      <material name="imu_blue"/>
+    </visual>
+  </link>
+  <joint name="imu_joint" type="fixed">
+    <parent link="base_link"/>
+    <child link="imu_link"/>
+    <origin xyz="${g['imu']['x']} ${g['imu']['y']} ${g['imu']['z']}"
+            rpy="${g['imu']['roll']} ${g['imu']['pitch']} ${g['imu']['yaw']}"/>
+  </joint>
+
+  <link name="camera_link">
+    <inertial>
+      <origin xyz="0 0 0" rpy="0 0 0"/>
+      <mass value="0.15"/>
+      <inertia ixx="0.0001" ixy="0.0" ixz="0.0" iyy="0.0001" iyz="0.0" izz="0.0001"/>
+    </inertial>
+    <collision>
+      <origin xyz="0 0 0" rpy="0 0 0"/>
+      <geometry><box size="0.06 0.12 0.06"/></geometry>
+    </collision>
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0"/>
+      <geometry><box size="0.06 0.12 0.06"/></geometry>
+      <material name="camera_black"/>
+    </visual>
+  </link>
+  <joint name="camera_joint" type="fixed">
+    <parent link="base_link"/>
+    <child link="camera_link"/>
+    <origin xyz="${g['camera']['x']} ${g['camera']['y']} ${g['camera']['z']}"
+            rpy="${g['camera']['roll']} ${g['camera']['pitch']} ${g['camera']['yaw']}"/>
+  </joint>
+
+  <!-- REP-103 camera_optical_frame: +Z forward, +X right, +Y down -->
+  <link name="camera_optical_frame"/>
+  <joint name="camera_optical_joint" type="fixed">
+    <parent link="camera_link"/>
+    <child link="camera_optical_frame"/>
+    <origin xyz="0 0 0" rpy="-1.5707963267948966 0 -1.5707963267948966"/>
+  </joint>
+
+  <!-- ====================================================================== -->
+  <!-- MECHANISMS: CENTRAL HOPPER, REAR CONVEYOR + BUCKETS, LEFT CHUTE        -->
+  <!-- ====================================================================== -->
+  <link name="hopper_link">
+    <inertial>
+      <origin xyz="0 0 0" rpy="0 0 0"/>
+      <mass value="2.0"/>
+      <inertia ixx="0.05" ixy="0.0" ixz="0.0" iyy="0.05" iyz="0.0" izz="0.05"/>
+    </inertial>
+    <collision>
+      <origin xyz="0 0 0" rpy="0 0 0"/>
+      <geometry><box size="${g['mechanisms']['hopper']['length']} ${g['mechanisms']['hopper']['width']} ${g['mechanisms']['hopper']['height']}"/></geometry>
+    </collision>
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0"/>
+      <geometry><box size="${g['mechanisms']['hopper']['length']} ${g['mechanisms']['hopper']['width']} ${g['mechanisms']['hopper']['height']}"/></geometry>
+      <material name="hopper_steel"/>
+    </visual>
+  </link>
+  <joint name="hopper_joint" type="fixed">
+    <parent link="base_link"/>
+    <child link="hopper_link"/>
+    <origin xyz="${g['mechanisms']['hopper']['x']} ${g['mechanisms']['hopper']['y']} ${g['mechanisms']['hopper']['z']}" rpy="0 0 0"/>
+  </joint>
+
+  <link name="conveyor_link">
+    <inertial>
+      <origin xyz="0 0 0" rpy="0 0 0"/>
+      <mass value="2.0"/>
+      <inertia ixx="0.04" ixy="0.0" ixz="0.0" iyy="0.04" iyz="0.0" izz="0.04"/>
+    </inertial>
+    <collision>
+      <origin xyz="0 0 0" rpy="0 0 0"/>
+      <geometry><box size="${g['mechanisms']['conveyor']['length']} 0.28 0.10"/></geometry>
+    </collision>
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0"/>
+      <geometry><box size="${g['mechanisms']['conveyor']['length']} 0.28 0.10"/></geometry>
+      <material name="conveyor_dark"/>
+    </visual>
+  </link>
+  <joint name="conveyor_joint" type="fixed">
+    <parent link="base_link"/>
+    <child link="conveyor_link"/>
+    <origin xyz="${g['mechanisms']['conveyor']['x']} ${g['mechanisms']['conveyor']['y']} ${g['mechanisms']['conveyor']['z']}"
+            rpy="0 ${g['mechanisms']['conveyor']['pitch']} 0"/>
+  </joint>
+
+  <!-- White digging buckets at rear excavation tip -->
+  <link name="excavation_tip">
+    <inertial>
+      <origin xyz="0 0 0" rpy="0 0 0"/>
+      <mass value="0.5"/>
+      <inertia ixx="0.005" ixy="0.0" ixz="0.0" iyy="0.005" iyz="0.0" izz="0.005"/>
+    </inertial>
+    <collision>
+      <origin xyz="0 0 0" rpy="0 0 0"/>
+      <geometry><box size="0.16 0.26 0.12"/></geometry>
+    </collision>
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0"/>
+      <geometry><box size="0.16 0.26 0.12"/></geometry>
+      <material name="bucket_white"/>
+    </visual>
+  </link>
+  <joint name="excavation_tip_joint" type="fixed">
+    <parent link="base_link"/>
+    <child link="excavation_tip"/>
+    <origin xyz="${g['mechanisms']['excavation_tip']['x']} ${g['mechanisms']['excavation_tip']['y']} ${g['mechanisms']['excavation_tip']['z']}" rpy="0 0 0"/>
+  </joint>
+
+  <!-- Left-side (+Y) sand discharge chute -->
+  <link name="dump_outlet">
+    <inertial>
+      <origin xyz="0 0 0" rpy="0 0 0"/>
+      <mass value="0.5"/>
+      <inertia ixx="0.005" ixy="0.0" ixz="0.0" iyy="0.005" iyz="0.0" izz="0.005"/>
+    </inertial>
+    <collision>
+      <origin xyz="0 0 0" rpy="0 0 0"/>
+      <geometry><box size="0.22 0.24 0.12"/></geometry>
+    </collision>
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0"/>
+      <geometry><box size="0.22 0.24 0.12"/></geometry>
+      <material name="chute_silver"/>
+    </visual>
+  </link>
+  <joint name="dump_outlet_joint" type="fixed">
+    <parent link="base_link"/>
+    <child link="dump_outlet"/>
+    <origin xyz="${g['mechanisms']['dump_outlet']['x']} ${g['mechanisms']['dump_outlet']['y']} ${g['mechanisms']['dump_outlet']['z']}" rpy="0 0 0"/>
+  </joint>
+
+  <!-- ====================================================================== -->
+  <!-- GAZEBO HARMONIC PLUGINS: IMU + 4-WHEEL SKID-STEER DIFF DRIVE           -->
+  <!-- ====================================================================== -->
+  <gazebo reference="imu_link">
+    <sensor name="imu_sensor" type="imu">
+      <always_on>1</always_on>
+      <update_rate>50</update_rate>
+      <visualize>false</visualize>
+      <topic>/imu/data</topic>
+      <gz_frame_id>imu_link</gz_frame_id>
+      <imu>
+        <angular_velocity>
+          <x><noise type="gaussian"><mean>0.0</mean><stddev>0.002</stddev></noise></x>
+          <y><noise type="gaussian"><mean>0.0</mean><stddev>0.002</stddev></noise></y>
+          <z><noise type="gaussian"><mean>0.0</mean><stddev>0.005</stddev></noise></z>
+        </angular_velocity>
+        <linear_acceleration>
+          <x><noise type="gaussian"><mean>0.0</mean><stddev>0.02</stddev></noise></x>
+          <y><noise type="gaussian"><mean>0.0</mean><stddev>0.02</stddev></noise></y>
+          <z><noise type="gaussian"><mean>0.0</mean><stddev>0.02</stddev></noise></z>
+        </linear_acceleration>
+      </imu>
+    </sensor>
+  </gazebo>
+
+  <gazebo>
+    <plugin filename="gz-sim-diff-drive-system" name="gz::sim::systems::DiffDrive">
+      <left_joint>front_left_wheel_joint</left_joint>
+      <left_joint>rear_left_wheel_joint</left_joint>
+      <right_joint>front_right_wheel_joint</right_joint>
+      <right_joint>rear_right_wheel_joint</right_joint>
+      <wheel_separation>${wheel_track}</wheel_separation>
+      <wheel_radius>${wheel_r}</wheel_radius>
+      <max_linear_acceleration>1.0</max_linear_acceleration>
+      <min_linear_acceleration>-1.0</min_linear_acceleration>
+      <max_angular_acceleration>2.0</max_angular_acceleration>
+      <min_angular_acceleration>-2.0</min_angular_acceleration>
+      <odom_publish_frequency>50</odom_publish_frequency>
+      <topic>/cmd_vel</topic>
+      <odom_topic>/wheel/odom</odom_topic>
+      <tf_topic>/wheel/tf</tf_topic>
+      <frame_id>odom</frame_id>
+      <child_frame_id>base_link</child_frame_id>
+    </plugin>
+  </gazebo>
+
+</robot>

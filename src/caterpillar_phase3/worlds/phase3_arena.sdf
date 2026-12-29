@@ -1,274 +1,224 @@
 <?xml version="1.0" ?>
 <sdf version="1.8">
-  <world name="caterpillar_phase3_arena">
-
-    <!-- Physics configuration -->
+  <world name="cac_2027_arena">
     <physics name="1ms" type="ignored">
       <max_step_size>0.001</max_step_size>
       <real_time_factor>1.0</real_time_factor>
     </physics>
-
-    <!-- Core Gazebo Harmonic system plugins (local, no online assets) -->
     <plugin filename="gz-sim-physics-system" name="gz::sim::systems::Physics"/>
     <plugin filename="gz-sim-user-commands-system" name="gz::sim::systems::UserCommands"/>
     <plugin filename="gz-sim-scene-broadcaster-system" name="gz::sim::systems::SceneBroadcaster"/>
     <plugin filename="gz-sim-imu-system" name="gz::sim::systems::Imu"/>
 
-    <!-- Local directional sunlight -->
     <light type="directional" name="sun">
       <cast_shadows>true</cast_shadows>
-      <pose>0 0 10 0 0 0</pose>
+      <pose>4.5 -2.5 10 0 0 0</pose>
       <diffuse>0.9 0.9 0.85 1</diffuse>
       <specular>0.2 0.2 0.2 1</specular>
-      <attenuation>
-        <range>100</range>
-        <constant>0.9</constant>
-        <linear>0.01</linear>
-        <quadratic>0.001</quadratic>
-      </attenuation>
-      <direction>-0.4 0.3 -0.9</direction>
+      <direction>-0.3 0.3 -0.9</direction>
     </light>
 
-    <!-- =============================================================== -->
-    <!-- ARENA FLOOR: 9 m (X: [-4.5, +4.5]) x 5 m (Y: [-2.5, +2.5])      -->
-    <!-- Robot spawns at (-3.2, 0.0) -> map/odom origin (0.0, 0.0)       -->
-    <!-- =============================================================== -->
+    <!-- Carved 9x5 m sand-coloured rigid floor (physical crater openings cut out) -->
     <model name="arena_floor">
       <static>true</static>
-      <pose>0 0 -0.05 0 0 0</pose>
       <link name="floor_link">
-        <collision name="floor_collision">
-          <geometry><box><size>9.0 5.0 0.1</size></box></geometry>
-          <surface>
-            <friction><ode><mu>1.0</mu><mu2>1.0</mu2></ode></friction>
-          </surface>
-        </collision>
-        <visual name="floor_visual">
-          <geometry><box><size>9.0 5.0 0.1</size></box></geometry>
-          <material>
-            <ambient>0.76 0.65 0.45 1</ambient>
-            <diffuse>0.76 0.65 0.45 1</diffuse>
-            <specular>0.1 0.1 0.1 1</specular>
-          </material>
-        </visual>
+        <collision name="floor_c_0"><pose>4.500 -4.950 -0.150 0 0 0</pose><geometry><box><size>9.000 0.100 0.300</size></box></geometry><surface><friction><ode><mu>0.85</mu><mu2>0.85</mu2></ode></friction></surface></collision>
+        <visual name="floor_v_0"><pose>4.500 -4.950 -0.150 0 0 0</pose><geometry><box><size>9.000 0.100 0.300</size></box></geometry><material><ambient>0.78 0.67 0.47 1</ambient><diffuse>0.78 0.67 0.47 1</diffuse></material></visual>
+        <collision name="floor_c_1"><pose>4.500 -4.850 -0.150 0 0 0</pose><geometry><box><size>9.000 0.100 0.300</size></box></geometry><surface><friction><ode><mu>0.85</mu><mu2>0.85</mu2></ode></friction></surface></collision>
+        <visual name="floor_v_1"><pose>4.500 -4.850 -0.150 0 0 0</pose><geometry><box><size>9.000 0.100 0.300</size></box></geometry><material><ambient>0.78 0.67 0.47 1</ambient><diffuse>0.78 0.67 0.47 1</diffuse></material></visual>
+        <collision name="floor_c_2"><pose>4.500 -4.750 -0.150 0 0 0</pose><geometry><box><size>9.000 0.100 0.300</size></box></geometry><surface><friction><ode><mu>0.85</mu><mu2>0.85</mu2></ode></friction></surface></collision>
+        <visual name="floor_v_2"><pose>4.500 -4.750 -0.150 0 0 0</pose><geometry><box><size>9.000 0.100 0.300</size></box></geometry><material><ambient>0.78 0.67 0.47 1</ambient><diffuse>0.78 0.67 0.47 1</diffuse></material></visual>
+        <collision name="floor_c_3"><pose>4.500 -4.650 -0.150 0 0 0</pose><geometry><box><size>9.000 0.100 0.300</size></box></geometry><surface><friction><ode><mu>0.85</mu><mu2>0.85</mu2></ode></friction></surface></collision>
+        <visual name="floor_v_3"><pose>4.500 -4.650 -0.150 0 0 0</pose><geometry><box><size>9.000 0.100 0.300</size></box></geometry><material><ambient>0.78 0.67 0.47 1</ambient><diffuse>0.78 0.67 0.47 1</diffuse></material></visual>
+        <collision name="floor_c_4"><pose>4.500 -4.550 -0.150 0 0 0</pose><geometry><box><size>9.000 0.100 0.300</size></box></geometry><surface><friction><ode><mu>0.85</mu><mu2>0.85</mu2></ode></friction></surface></collision>
+        <visual name="floor_v_4"><pose>4.500 -4.550 -0.150 0 0 0</pose><geometry><box><size>9.000 0.100 0.300</size></box></geometry><material><ambient>0.78 0.67 0.47 1</ambient><diffuse>0.78 0.67 0.47 1</diffuse></material></visual>
+        <collision name="floor_c_5"><pose>4.500 -4.450 -0.150 0 0 0</pose><geometry><box><size>9.000 0.100 0.300</size></box></geometry><surface><friction><ode><mu>0.85</mu><mu2>0.85</mu2></ode></friction></surface></collision>
+        <visual name="floor_v_5"><pose>4.500 -4.450 -0.150 0 0 0</pose><geometry><box><size>9.000 0.100 0.300</size></box></geometry><material><ambient>0.78 0.67 0.47 1</ambient><diffuse>0.78 0.67 0.47 1</diffuse></material></visual>
+        <collision name="floor_c_6"><pose>4.500 -4.350 -0.150 0 0 0</pose><geometry><box><size>9.000 0.100 0.300</size></box></geometry><surface><friction><ode><mu>0.85</mu><mu2>0.85</mu2></ode></friction></surface></collision>
+        <visual name="floor_v_6"><pose>4.500 -4.350 -0.150 0 0 0</pose><geometry><box><size>9.000 0.100 0.300</size></box></geometry><material><ambient>0.78 0.67 0.47 1</ambient><diffuse>0.78 0.67 0.47 1</diffuse></material></visual>
+        <collision name="floor_c_7"><pose>4.500 -4.250 -0.150 0 0 0</pose><geometry><box><size>9.000 0.100 0.300</size></box></geometry><surface><friction><ode><mu>0.85</mu><mu2>0.85</mu2></ode></friction></surface></collision>
+        <visual name="floor_v_7"><pose>4.500 -4.250 -0.150 0 0 0</pose><geometry><box><size>9.000 0.100 0.300</size></box></geometry><material><ambient>0.78 0.67 0.47 1</ambient><diffuse>0.78 0.67 0.47 1</diffuse></material></visual>
+        <collision name="floor_c_8"><pose>4.500 -4.150 -0.150 0 0 0</pose><geometry><box><size>9.000 0.100 0.300</size></box></geometry><surface><friction><ode><mu>0.85</mu><mu2>0.85</mu2></ode></friction></surface></collision>
+        <visual name="floor_v_8"><pose>4.500 -4.150 -0.150 0 0 0</pose><geometry><box><size>9.000 0.100 0.300</size></box></geometry><material><ambient>0.78 0.67 0.47 1</ambient><diffuse>0.78 0.67 0.47 1</diffuse></material></visual>
+        <collision name="floor_c_9"><pose>4.500 -4.050 -0.150 0 0 0</pose><geometry><box><size>9.000 0.100 0.300</size></box></geometry><surface><friction><ode><mu>0.85</mu><mu2>0.85</mu2></ode></friction></surface></collision>
+        <visual name="floor_v_9"><pose>4.500 -4.050 -0.150 0 0 0</pose><geometry><box><size>9.000 0.100 0.300</size></box></geometry><material><ambient>0.78 0.67 0.47 1</ambient><diffuse>0.78 0.67 0.47 1</diffuse></material></visual>
+        <collision name="floor_c_10"><pose>4.500 -3.950 -0.150 0 0 0</pose><geometry><box><size>9.000 0.100 0.300</size></box></geometry><surface><friction><ode><mu>0.85</mu><mu2>0.85</mu2></ode></friction></surface></collision>
+        <visual name="floor_v_10"><pose>4.500 -3.950 -0.150 0 0 0</pose><geometry><box><size>9.000 0.100 0.300</size></box></geometry><material><ambient>0.78 0.67 0.47 1</ambient><diffuse>0.78 0.67 0.47 1</diffuse></material></visual>
+        <collision name="floor_c_11"><pose>4.500 -3.850 -0.150 0 0 0</pose><geometry><box><size>9.000 0.100 0.300</size></box></geometry><surface><friction><ode><mu>0.85</mu><mu2>0.85</mu2></ode></friction></surface></collision>
+        <visual name="floor_v_11"><pose>4.500 -3.850 -0.150 0 0 0</pose><geometry><box><size>9.000 0.100 0.300</size></box></geometry><material><ambient>0.78 0.67 0.47 1</ambient><diffuse>0.78 0.67 0.47 1</diffuse></material></visual>
+        <collision name="floor_c_12"><pose>4.500 -3.750 -0.150 0 0 0</pose><geometry><box><size>9.000 0.100 0.300</size></box></geometry><surface><friction><ode><mu>0.85</mu><mu2>0.85</mu2></ode></friction></surface></collision>
+        <visual name="floor_v_12"><pose>4.500 -3.750 -0.150 0 0 0</pose><geometry><box><size>9.000 0.100 0.300</size></box></geometry><material><ambient>0.78 0.67 0.47 1</ambient><diffuse>0.78 0.67 0.47 1</diffuse></material></visual>
+        <collision name="floor_c_13"><pose>4.500 -3.650 -0.150 0 0 0</pose><geometry><box><size>9.000 0.100 0.300</size></box></geometry><surface><friction><ode><mu>0.85</mu><mu2>0.85</mu2></ode></friction></surface></collision>
+        <visual name="floor_v_13"><pose>4.500 -3.650 -0.150 0 0 0</pose><geometry><box><size>9.000 0.100 0.300</size></box></geometry><material><ambient>0.78 0.67 0.47 1</ambient><diffuse>0.78 0.67 0.47 1</diffuse></material></visual>
+        <collision name="floor_c_14"><pose>4.500 -3.550 -0.150 0 0 0</pose><geometry><box><size>9.000 0.100 0.300</size></box></geometry><surface><friction><ode><mu>0.85</mu><mu2>0.85</mu2></ode></friction></surface></collision>
+        <visual name="floor_v_14"><pose>4.500 -3.550 -0.150 0 0 0</pose><geometry><box><size>9.000 0.100 0.300</size></box></geometry><material><ambient>0.78 0.67 0.47 1</ambient><diffuse>0.78 0.67 0.47 1</diffuse></material></visual>
+        <collision name="floor_c_15"><pose>4.500 -3.450 -0.150 0 0 0</pose><geometry><box><size>9.000 0.100 0.300</size></box></geometry><surface><friction><ode><mu>0.85</mu><mu2>0.85</mu2></ode></friction></surface></collision>
+        <visual name="floor_v_15"><pose>4.500 -3.450 -0.150 0 0 0</pose><geometry><box><size>9.000 0.100 0.300</size></box></geometry><material><ambient>0.78 0.67 0.47 1</ambient><diffuse>0.78 0.67 0.47 1</diffuse></material></visual>
+        <collision name="floor_c_16"><pose>4.500 -3.350 -0.150 0 0 0</pose><geometry><box><size>9.000 0.100 0.300</size></box></geometry><surface><friction><ode><mu>0.85</mu><mu2>0.85</mu2></ode></friction></surface></collision>
+        <visual name="floor_v_16"><pose>4.500 -3.350 -0.150 0 0 0</pose><geometry><box><size>9.000 0.100 0.300</size></box></geometry><material><ambient>0.78 0.67 0.47 1</ambient><diffuse>0.78 0.67 0.47 1</diffuse></material></visual>
+        <collision name="floor_c_17"><pose>1.500 -3.250 -0.150 0 0 0</pose><geometry><box><size>3.000 0.100 0.300</size></box></geometry><surface><friction><ode><mu>0.85</mu><mu2>0.85</mu2></ode></friction></surface></collision>
+        <visual name="floor_v_17"><pose>1.500 -3.250 -0.150 0 0 0</pose><geometry><box><size>3.000 0.100 0.300</size></box></geometry><material><ambient>0.78 0.67 0.47 1</ambient><diffuse>0.78 0.67 0.47 1</diffuse></material></visual>
+        <collision name="floor_c_18"><pose>6.200 -3.250 -0.150 0 0 0</pose><geometry><box><size>5.600 0.100 0.300</size></box></geometry><surface><friction><ode><mu>0.85</mu><mu2>0.85</mu2></ode></friction></surface></collision>
+        <visual name="floor_v_18"><pose>6.200 -3.250 -0.150 0 0 0</pose><geometry><box><size>5.600 0.100 0.300</size></box></geometry><material><ambient>0.78 0.67 0.47 1</ambient><diffuse>0.78 0.67 0.47 1</diffuse></material></visual>
+        <collision name="floor_c_19"><pose>1.500 -3.150 -0.150 0 0 0</pose><geometry><box><size>3.000 0.100 0.300</size></box></geometry><surface><friction><ode><mu>0.85</mu><mu2>0.85</mu2></ode></friction></surface></collision>
+        <visual name="floor_v_19"><pose>1.500 -3.150 -0.150 0 0 0</pose><geometry><box><size>3.000 0.100 0.300</size></box></geometry><material><ambient>0.78 0.67 0.47 1</ambient><diffuse>0.78 0.67 0.47 1</diffuse></material></visual>
+        <collision name="floor_c_20"><pose>6.200 -3.150 -0.150 0 0 0</pose><geometry><box><size>5.600 0.100 0.300</size></box></geometry><surface><friction><ode><mu>0.85</mu><mu2>0.85</mu2></ode></friction></surface></collision>
+        <visual name="floor_v_20"><pose>6.200 -3.150 -0.150 0 0 0</pose><geometry><box><size>5.600 0.100 0.300</size></box></geometry><material><ambient>0.78 0.67 0.47 1</ambient><diffuse>0.78 0.67 0.47 1</diffuse></material></visual>
+        <collision name="floor_c_21"><pose>1.500 -3.050 -0.150 0 0 0</pose><geometry><box><size>3.000 0.100 0.300</size></box></geometry><surface><friction><ode><mu>0.85</mu><mu2>0.85</mu2></ode></friction></surface></collision>
+        <visual name="floor_v_21"><pose>1.500 -3.050 -0.150 0 0 0</pose><geometry><box><size>3.000 0.100 0.300</size></box></geometry><material><ambient>0.78 0.67 0.47 1</ambient><diffuse>0.78 0.67 0.47 1</diffuse></material></visual>
+        <collision name="floor_c_22"><pose>6.200 -3.050 -0.150 0 0 0</pose><geometry><box><size>5.600 0.100 0.300</size></box></geometry><surface><friction><ode><mu>0.85</mu><mu2>0.85</mu2></ode></friction></surface></collision>
+        <visual name="floor_v_22"><pose>6.200 -3.050 -0.150 0 0 0</pose><geometry><box><size>5.600 0.100 0.300</size></box></geometry><material><ambient>0.78 0.67 0.47 1</ambient><diffuse>0.78 0.67 0.47 1</diffuse></material></visual>
+        <collision name="floor_c_23"><pose>1.500 -2.950 -0.150 0 0 0</pose><geometry><box><size>3.000 0.100 0.300</size></box></geometry><surface><friction><ode><mu>0.85</mu><mu2>0.85</mu2></ode></friction></surface></collision>
+        <visual name="floor_v_23"><pose>1.500 -2.950 -0.150 0 0 0</pose><geometry><box><size>3.000 0.100 0.300</size></box></geometry><material><ambient>0.78 0.67 0.47 1</ambient><diffuse>0.78 0.67 0.47 1</diffuse></material></visual>
+        <collision name="floor_c_24"><pose>6.000 -2.950 -0.150 0 0 0</pose><geometry><box><size>5.200 0.100 0.300</size></box></geometry><surface><friction><ode><mu>0.85</mu><mu2>0.85</mu2></ode></friction></surface></collision>
+        <visual name="floor_v_24"><pose>6.000 -2.950 -0.150 0 0 0</pose><geometry><box><size>5.200 0.100 0.300</size></box></geometry><material><ambient>0.78 0.67 0.47 1</ambient><diffuse>0.78 0.67 0.47 1</diffuse></material></visual>
+        <collision name="floor_c_25"><pose>8.900 -2.950 -0.150 0 0 0</pose><geometry><box><size>0.200 0.100 0.300</size></box></geometry><surface><friction><ode><mu>0.85</mu><mu2>0.85</mu2></ode></friction></surface></collision>
+        <visual name="floor_v_25"><pose>8.900 -2.950 -0.150 0 0 0</pose><geometry><box><size>0.200 0.100 0.300</size></box></geometry><material><ambient>0.78 0.67 0.47 1</ambient><diffuse>0.78 0.67 0.47 1</diffuse></material></visual>
+        <collision name="floor_c_26"><pose>2.150 -2.850 -0.150 0 0 0</pose><geometry><box><size>4.300 0.100 0.300</size></box></geometry><surface><friction><ode><mu>0.85</mu><mu2>0.85</mu2></ode></friction></surface></collision>
+        <visual name="floor_v_26"><pose>2.150 -2.850 -0.150 0 0 0</pose><geometry><box><size>4.300 0.100 0.300</size></box></geometry><material><ambient>0.78 0.67 0.47 1</ambient><diffuse>0.78 0.67 0.47 1</diffuse></material></visual>
+        <collision name="floor_c_27"><pose>6.550 -2.850 -0.150 0 0 0</pose><geometry><box><size>3.900 0.100 0.300</size></box></geometry><surface><friction><ode><mu>0.85</mu><mu2>0.85</mu2></ode></friction></surface></collision>
+        <visual name="floor_v_27"><pose>6.550 -2.850 -0.150 0 0 0</pose><geometry><box><size>3.900 0.100 0.300</size></box></geometry><material><ambient>0.78 0.67 0.47 1</ambient><diffuse>0.78 0.67 0.47 1</diffuse></material></visual>
+        <collision name="floor_c_28"><pose>8.950 -2.850 -0.150 0 0 0</pose><geometry><box><size>0.100 0.100 0.300</size></box></geometry><surface><friction><ode><mu>0.85</mu><mu2>0.85</mu2></ode></friction></surface></collision>
+        <visual name="floor_v_28"><pose>8.950 -2.850 -0.150 0 0 0</pose><geometry><box><size>0.100 0.100 0.300</size></box></geometry><material><ambient>0.78 0.67 0.47 1</ambient><diffuse>0.78 0.67 0.47 1</diffuse></material></visual>
+        <collision name="floor_c_29"><pose>2.100 -2.750 -0.150 0 0 0</pose><geometry><box><size>4.200 0.100 0.300</size></box></geometry><surface><friction><ode><mu>0.85</mu><mu2>0.85</mu2></ode></friction></surface></collision>
+        <visual name="floor_v_29"><pose>2.100 -2.750 -0.150 0 0 0</pose><geometry><box><size>4.200 0.100 0.300</size></box></geometry><material><ambient>0.78 0.67 0.47 1</ambient><diffuse>0.78 0.67 0.47 1</diffuse></material></visual>
+        <collision name="floor_c_30"><pose>6.600 -2.750 -0.150 0 0 0</pose><geometry><box><size>3.800 0.100 0.300</size></box></geometry><surface><friction><ode><mu>0.85</mu><mu2>0.85</mu2></ode></friction></surface></collision>
+        <visual name="floor_v_30"><pose>6.600 -2.750 -0.150 0 0 0</pose><geometry><box><size>3.800 0.100 0.300</size></box></geometry><material><ambient>0.78 0.67 0.47 1</ambient><diffuse>0.78 0.67 0.47 1</diffuse></material></visual>
+        <collision name="floor_c_31"><pose>8.950 -2.750 -0.150 0 0 0</pose><geometry><box><size>0.100 0.100 0.300</size></box></geometry><surface><friction><ode><mu>0.85</mu><mu2>0.85</mu2></ode></friction></surface></collision>
+        <visual name="floor_v_31"><pose>8.950 -2.750 -0.150 0 0 0</pose><geometry><box><size>0.100 0.100 0.300</size></box></geometry><material><ambient>0.78 0.67 0.47 1</ambient><diffuse>0.78 0.67 0.47 1</diffuse></material></visual>
+        <collision name="floor_c_32"><pose>2.100 -2.650 -0.150 0 0 0</pose><geometry><box><size>4.200 0.100 0.300</size></box></geometry><surface><friction><ode><mu>0.85</mu><mu2>0.85</mu2></ode></friction></surface></collision>
+        <visual name="floor_v_32"><pose>2.100 -2.650 -0.150 0 0 0</pose><geometry><box><size>4.200 0.100 0.300</size></box></geometry><material><ambient>0.78 0.67 0.47 1</ambient><diffuse>0.78 0.67 0.47 1</diffuse></material></visual>
+        <collision name="floor_c_33"><pose>6.600 -2.650 -0.150 0 0 0</pose><geometry><box><size>3.800 0.100 0.300</size></box></geometry><surface><friction><ode><mu>0.85</mu><mu2>0.85</mu2></ode></friction></surface></collision>
+        <visual name="floor_v_33"><pose>6.600 -2.650 -0.150 0 0 0</pose><geometry><box><size>3.800 0.100 0.300</size></box></geometry><material><ambient>0.78 0.67 0.47 1</ambient><diffuse>0.78 0.67 0.47 1</diffuse></material></visual>
+        <collision name="floor_c_34"><pose>8.950 -2.650 -0.150 0 0 0</pose><geometry><box><size>0.100 0.100 0.300</size></box></geometry><surface><friction><ode><mu>0.85</mu><mu2>0.85</mu2></ode></friction></surface></collision>
+        <visual name="floor_v_34"><pose>8.950 -2.650 -0.150 0 0 0</pose><geometry><box><size>0.100 0.100 0.300</size></box></geometry><material><ambient>0.78 0.67 0.47 1</ambient><diffuse>0.78 0.67 0.47 1</diffuse></material></visual>
+        <collision name="floor_c_35"><pose>2.150 -2.550 -0.150 0 0 0</pose><geometry><box><size>4.300 0.100 0.300</size></box></geometry><surface><friction><ode><mu>0.85</mu><mu2>0.85</mu2></ode></friction></surface></collision>
+        <visual name="floor_v_35"><pose>2.150 -2.550 -0.150 0 0 0</pose><geometry><box><size>4.300 0.100 0.300</size></box></geometry><material><ambient>0.78 0.67 0.47 1</ambient><diffuse>0.78 0.67 0.47 1</diffuse></material></visual>
+        <collision name="floor_c_36"><pose>6.600 -2.550 -0.150 0 0 0</pose><geometry><box><size>4.000 0.100 0.300</size></box></geometry><surface><friction><ode><mu>0.85</mu><mu2>0.85</mu2></ode></friction></surface></collision>
+        <visual name="floor_v_36"><pose>6.600 -2.550 -0.150 0 0 0</pose><geometry><box><size>4.000 0.100 0.300</size></box></geometry><material><ambient>0.78 0.67 0.47 1</ambient><diffuse>0.78 0.67 0.47 1</diffuse></material></visual>
+        <collision name="floor_c_37"><pose>8.900 -2.550 -0.150 0 0 0</pose><geometry><box><size>0.200 0.100 0.300</size></box></geometry><surface><friction><ode><mu>0.85</mu><mu2>0.85</mu2></ode></friction></surface></collision>
+        <visual name="floor_v_37"><pose>8.900 -2.550 -0.150 0 0 0</pose><geometry><box><size>0.200 0.100 0.300</size></box></geometry><material><ambient>0.78 0.67 0.47 1</ambient><diffuse>0.78 0.67 0.47 1</diffuse></material></visual>
+        <collision name="floor_c_38"><pose>4.500 -2.450 -0.150 0 0 0</pose><geometry><box><size>9.000 0.100 0.300</size></box></geometry><surface><friction><ode><mu>0.85</mu><mu2>0.85</mu2></ode></friction></surface></collision>
+        <visual name="floor_v_38"><pose>4.500 -2.450 -0.150 0 0 0</pose><geometry><box><size>9.000 0.100 0.300</size></box></geometry><material><ambient>0.78 0.67 0.47 1</ambient><diffuse>0.78 0.67 0.47 1</diffuse></material></visual>
+        <collision name="floor_c_39"><pose>4.500 -2.350 -0.150 0 0 0</pose><geometry><box><size>9.000 0.100 0.300</size></box></geometry><surface><friction><ode><mu>0.85</mu><mu2>0.85</mu2></ode></friction></surface></collision>
+        <visual name="floor_v_39"><pose>4.500 -2.350 -0.150 0 0 0</pose><geometry><box><size>9.000 0.100 0.300</size></box></geometry><material><ambient>0.78 0.67 0.47 1</ambient><diffuse>0.78 0.67 0.47 1</diffuse></material></visual>
+        <collision name="floor_c_40"><pose>4.500 -2.250 -0.150 0 0 0</pose><geometry><box><size>9.000 0.100 0.300</size></box></geometry><surface><friction><ode><mu>0.85</mu><mu2>0.85</mu2></ode></friction></surface></collision>
+        <visual name="floor_v_40"><pose>4.500 -2.250 -0.150 0 0 0</pose><geometry><box><size>9.000 0.100 0.300</size></box></geometry><material><ambient>0.78 0.67 0.47 1</ambient><diffuse>0.78 0.67 0.47 1</diffuse></material></visual>
+        <collision name="floor_c_41"><pose>4.500 -2.150 -0.150 0 0 0</pose><geometry><box><size>9.000 0.100 0.300</size></box></geometry><surface><friction><ode><mu>0.85</mu><mu2>0.85</mu2></ode></friction></surface></collision>
+        <visual name="floor_v_41"><pose>4.500 -2.150 -0.150 0 0 0</pose><geometry><box><size>9.000 0.100 0.300</size></box></geometry><material><ambient>0.78 0.67 0.47 1</ambient><diffuse>0.78 0.67 0.47 1</diffuse></material></visual>
+        <collision name="floor_c_42"><pose>4.500 -2.050 -0.150 0 0 0</pose><geometry><box><size>9.000 0.100 0.300</size></box></geometry><surface><friction><ode><mu>0.85</mu><mu2>0.85</mu2></ode></friction></surface></collision>
+        <visual name="floor_v_42"><pose>4.500 -2.050 -0.150 0 0 0</pose><geometry><box><size>9.000 0.100 0.300</size></box></geometry><material><ambient>0.78 0.67 0.47 1</ambient><diffuse>0.78 0.67 0.47 1</diffuse></material></visual>
+        <collision name="floor_c_43"><pose>4.500 -1.950 -0.150 0 0 0</pose><geometry><box><size>9.000 0.100 0.300</size></box></geometry><surface><friction><ode><mu>0.85</mu><mu2>0.85</mu2></ode></friction></surface></collision>
+        <visual name="floor_v_43"><pose>4.500 -1.950 -0.150 0 0 0</pose><geometry><box><size>9.000 0.100 0.300</size></box></geometry><material><ambient>0.78 0.67 0.47 1</ambient><diffuse>0.78 0.67 0.47 1</diffuse></material></visual>
+        <collision name="floor_c_44"><pose>4.500 -1.850 -0.150 0 0 0</pose><geometry><box><size>9.000 0.100 0.300</size></box></geometry><surface><friction><ode><mu>0.85</mu><mu2>0.85</mu2></ode></friction></surface></collision>
+        <visual name="floor_v_44"><pose>4.500 -1.850 -0.150 0 0 0</pose><geometry><box><size>9.000 0.100 0.300</size></box></geometry><material><ambient>0.78 0.67 0.47 1</ambient><diffuse>0.78 0.67 0.47 1</diffuse></material></visual>
+        <collision name="floor_c_45"><pose>4.500 -1.750 -0.150 0 0 0</pose><geometry><box><size>9.000 0.100 0.300</size></box></geometry><surface><friction><ode><mu>0.85</mu><mu2>0.85</mu2></ode></friction></surface></collision>
+        <visual name="floor_v_45"><pose>4.500 -1.750 -0.150 0 0 0</pose><geometry><box><size>9.000 0.100 0.300</size></box></geometry><material><ambient>0.78 0.67 0.47 1</ambient><diffuse>0.78 0.67 0.47 1</diffuse></material></visual>
+        <collision name="floor_c_46"><pose>4.500 -1.650 -0.150 0 0 0</pose><geometry><box><size>9.000 0.100 0.300</size></box></geometry><surface><friction><ode><mu>0.85</mu><mu2>0.85</mu2></ode></friction></surface></collision>
+        <visual name="floor_v_46"><pose>4.500 -1.650 -0.150 0 0 0</pose><geometry><box><size>9.000 0.100 0.300</size></box></geometry><material><ambient>0.78 0.67 0.47 1</ambient><diffuse>0.78 0.67 0.47 1</diffuse></material></visual>
+        <collision name="floor_c_47"><pose>4.500 -1.550 -0.150 0 0 0</pose><geometry><box><size>9.000 0.100 0.300</size></box></geometry><surface><friction><ode><mu>0.85</mu><mu2>0.85</mu2></ode></friction></surface></collision>
+        <visual name="floor_v_47"><pose>4.500 -1.550 -0.150 0 0 0</pose><geometry><box><size>9.000 0.100 0.300</size></box></geometry><material><ambient>0.78 0.67 0.47 1</ambient><diffuse>0.78 0.67 0.47 1</diffuse></material></visual>
+        <collision name="floor_c_48"><pose>4.500 -1.450 -0.150 0 0 0</pose><geometry><box><size>9.000 0.100 0.300</size></box></geometry><surface><friction><ode><mu>0.85</mu><mu2>0.85</mu2></ode></friction></surface></collision>
+        <visual name="floor_v_48"><pose>4.500 -1.450 -0.150 0 0 0</pose><geometry><box><size>9.000 0.100 0.300</size></box></geometry><material><ambient>0.78 0.67 0.47 1</ambient><diffuse>0.78 0.67 0.47 1</diffuse></material></visual>
+        <collision name="floor_c_49"><pose>4.500 -1.350 -0.150 0 0 0</pose><geometry><box><size>9.000 0.100 0.300</size></box></geometry><surface><friction><ode><mu>0.85</mu><mu2>0.85</mu2></ode></friction></surface></collision>
+        <visual name="floor_v_49"><pose>4.500 -1.350 -0.150 0 0 0</pose><geometry><box><size>9.000 0.100 0.300</size></box></geometry><material><ambient>0.78 0.67 0.47 1</ambient><diffuse>0.78 0.67 0.47 1</diffuse></material></visual>
+        <collision name="floor_c_50"><pose>4.500 -1.250 -0.150 0 0 0</pose><geometry><box><size>9.000 0.100 0.300</size></box></geometry><surface><friction><ode><mu>0.85</mu><mu2>0.85</mu2></ode></friction></surface></collision>
+        <visual name="floor_v_50"><pose>4.500 -1.250 -0.150 0 0 0</pose><geometry><box><size>9.000 0.100 0.300</size></box></geometry><material><ambient>0.78 0.67 0.47 1</ambient><diffuse>0.78 0.67 0.47 1</diffuse></material></visual>
+        <collision name="floor_c_51"><pose>4.500 -1.150 -0.150 0 0 0</pose><geometry><box><size>9.000 0.100 0.300</size></box></geometry><surface><friction><ode><mu>0.85</mu><mu2>0.85</mu2></ode></friction></surface></collision>
+        <visual name="floor_v_51"><pose>4.500 -1.150 -0.150 0 0 0</pose><geometry><box><size>9.000 0.100 0.300</size></box></geometry><material><ambient>0.78 0.67 0.47 1</ambient><diffuse>0.78 0.67 0.47 1</diffuse></material></visual>
+        <collision name="floor_c_52"><pose>4.500 -1.050 -0.150 0 0 0</pose><geometry><box><size>9.000 0.100 0.300</size></box></geometry><surface><friction><ode><mu>0.85</mu><mu2>0.85</mu2></ode></friction></surface></collision>
+        <visual name="floor_v_52"><pose>4.500 -1.050 -0.150 0 0 0</pose><geometry><box><size>9.000 0.100 0.300</size></box></geometry><material><ambient>0.78 0.67 0.47 1</ambient><diffuse>0.78 0.67 0.47 1</diffuse></material></visual>
+        <collision name="floor_c_53"><pose>4.500 -0.950 -0.150 0 0 0</pose><geometry><box><size>9.000 0.100 0.300</size></box></geometry><surface><friction><ode><mu>0.85</mu><mu2>0.85</mu2></ode></friction></surface></collision>
+        <visual name="floor_v_53"><pose>4.500 -0.950 -0.150 0 0 0</pose><geometry><box><size>9.000 0.100 0.300</size></box></geometry><material><ambient>0.78 0.67 0.47 1</ambient><diffuse>0.78 0.67 0.47 1</diffuse></material></visual>
+        <collision name="floor_c_54"><pose>4.500 -0.850 -0.150 0 0 0</pose><geometry><box><size>9.000 0.100 0.300</size></box></geometry><surface><friction><ode><mu>0.85</mu><mu2>0.85</mu2></ode></friction></surface></collision>
+        <visual name="floor_v_54"><pose>4.500 -0.850 -0.150 0 0 0</pose><geometry><box><size>9.000 0.100 0.300</size></box></geometry><material><ambient>0.78 0.67 0.47 1</ambient><diffuse>0.78 0.67 0.47 1</diffuse></material></visual>
+        <collision name="floor_c_55"><pose>4.500 -0.750 -0.150 0 0 0</pose><geometry><box><size>9.000 0.100 0.300</size></box></geometry><surface><friction><ode><mu>0.85</mu><mu2>0.85</mu2></ode></friction></surface></collision>
+        <visual name="floor_v_55"><pose>4.500 -0.750 -0.150 0 0 0</pose><geometry><box><size>9.000 0.100 0.300</size></box></geometry><material><ambient>0.78 0.67 0.47 1</ambient><diffuse>0.78 0.67 0.47 1</diffuse></material></visual>
+        <collision name="floor_c_56"><pose>2.200 -0.650 -0.150 0 0 0</pose><geometry><box><size>4.400 0.100 0.300</size></box></geometry><surface><friction><ode><mu>0.85</mu><mu2>0.85</mu2></ode></friction></surface></collision>
+        <visual name="floor_v_56"><pose>2.200 -0.650 -0.150 0 0 0</pose><geometry><box><size>4.400 0.100 0.300</size></box></geometry><material><ambient>0.78 0.67 0.47 1</ambient><diffuse>0.78 0.67 0.47 1</diffuse></material></visual>
+        <collision name="floor_c_57"><pose>6.850 -0.650 -0.150 0 0 0</pose><geometry><box><size>4.300 0.100 0.300</size></box></geometry><surface><friction><ode><mu>0.85</mu><mu2>0.85</mu2></ode></friction></surface></collision>
+        <visual name="floor_v_57"><pose>6.850 -0.650 -0.150 0 0 0</pose><geometry><box><size>4.300 0.100 0.300</size></box></geometry><material><ambient>0.78 0.67 0.47 1</ambient><diffuse>0.78 0.67 0.47 1</diffuse></material></visual>
+        <collision name="floor_c_58"><pose>2.150 -0.550 -0.150 0 0 0</pose><geometry><box><size>4.300 0.100 0.300</size></box></geometry><surface><friction><ode><mu>0.85</mu><mu2>0.85</mu2></ode></friction></surface></collision>
+        <visual name="floor_v_58"><pose>2.150 -0.550 -0.150 0 0 0</pose><geometry><box><size>4.300 0.100 0.300</size></box></geometry><material><ambient>0.78 0.67 0.47 1</ambient><diffuse>0.78 0.67 0.47 1</diffuse></material></visual>
+        <collision name="floor_c_59"><pose>6.900 -0.550 -0.150 0 0 0</pose><geometry><box><size>4.200 0.100 0.300</size></box></geometry><surface><friction><ode><mu>0.85</mu><mu2>0.85</mu2></ode></friction></surface></collision>
+        <visual name="floor_v_59"><pose>6.900 -0.550 -0.150 0 0 0</pose><geometry><box><size>4.200 0.100 0.300</size></box></geometry><material><ambient>0.78 0.67 0.47 1</ambient><diffuse>0.78 0.67 0.47 1</diffuse></material></visual>
+        <collision name="floor_c_60"><pose>2.150 -0.450 -0.150 0 0 0</pose><geometry><box><size>4.300 0.100 0.300</size></box></geometry><surface><friction><ode><mu>0.85</mu><mu2>0.85</mu2></ode></friction></surface></collision>
+        <visual name="floor_v_60"><pose>2.150 -0.450 -0.150 0 0 0</pose><geometry><box><size>4.300 0.100 0.300</size></box></geometry><material><ambient>0.78 0.67 0.47 1</ambient><diffuse>0.78 0.67 0.47 1</diffuse></material></visual>
+        <collision name="floor_c_61"><pose>6.900 -0.450 -0.150 0 0 0</pose><geometry><box><size>4.200 0.100 0.300</size></box></geometry><surface><friction><ode><mu>0.85</mu><mu2>0.85</mu2></ode></friction></surface></collision>
+        <visual name="floor_v_61"><pose>6.900 -0.450 -0.150 0 0 0</pose><geometry><box><size>4.200 0.100 0.300</size></box></geometry><material><ambient>0.78 0.67 0.47 1</ambient><diffuse>0.78 0.67 0.47 1</diffuse></material></visual>
+        <collision name="floor_c_62"><pose>2.200 -0.350 -0.150 0 0 0</pose><geometry><box><size>4.400 0.100 0.300</size></box></geometry><surface><friction><ode><mu>0.85</mu><mu2>0.85</mu2></ode></friction></surface></collision>
+        <visual name="floor_v_62"><pose>2.200 -0.350 -0.150 0 0 0</pose><geometry><box><size>4.400 0.100 0.300</size></box></geometry><material><ambient>0.78 0.67 0.47 1</ambient><diffuse>0.78 0.67 0.47 1</diffuse></material></visual>
+        <collision name="floor_c_63"><pose>6.850 -0.350 -0.150 0 0 0</pose><geometry><box><size>4.300 0.100 0.300</size></box></geometry><surface><friction><ode><mu>0.85</mu><mu2>0.85</mu2></ode></friction></surface></collision>
+        <visual name="floor_v_63"><pose>6.850 -0.350 -0.150 0 0 0</pose><geometry><box><size>4.300 0.100 0.300</size></box></geometry><material><ambient>0.78 0.67 0.47 1</ambient><diffuse>0.78 0.67 0.47 1</diffuse></material></visual>
+        <collision name="floor_c_64"><pose>4.500 -0.250 -0.150 0 0 0</pose><geometry><box><size>9.000 0.100 0.300</size></box></geometry><surface><friction><ode><mu>0.85</mu><mu2>0.85</mu2></ode></friction></surface></collision>
+        <visual name="floor_v_64"><pose>4.500 -0.250 -0.150 0 0 0</pose><geometry><box><size>9.000 0.100 0.300</size></box></geometry><material><ambient>0.78 0.67 0.47 1</ambient><diffuse>0.78 0.67 0.47 1</diffuse></material></visual>
+        <collision name="floor_c_65"><pose>4.500 -0.150 -0.150 0 0 0</pose><geometry><box><size>9.000 0.100 0.300</size></box></geometry><surface><friction><ode><mu>0.85</mu><mu2>0.85</mu2></ode></friction></surface></collision>
+        <visual name="floor_v_65"><pose>4.500 -0.150 -0.150 0 0 0</pose><geometry><box><size>9.000 0.100 0.300</size></box></geometry><material><ambient>0.78 0.67 0.47 1</ambient><diffuse>0.78 0.67 0.47 1</diffuse></material></visual>
+        <collision name="floor_c_66"><pose>4.500 -0.050 -0.150 0 0 0</pose><geometry><box><size>9.000 0.100 0.300</size></box></geometry><surface><friction><ode><mu>0.85</mu><mu2>0.85</mu2></ode></friction></surface></collision>
+        <visual name="floor_v_66"><pose>4.500 -0.050 -0.150 0 0 0</pose><geometry><box><size>9.000 0.100 0.300</size></box></geometry><material><ambient>0.78 0.67 0.47 1</ambient><diffuse>0.78 0.67 0.47 1</diffuse></material></visual>
       </link>
     </model>
 
-    <!-- Perimeter walls -->
+    <!-- Perimeter walls around (0..9, -5..0) -->
     <model name="arena_walls">
       <static>true</static>
       <link name="walls_link">
-        <collision name="north_wall_col">
-          <pose>0 2.525 0.125 0 0 0</pose>
-          <geometry><box><size>9.1 0.05 0.25</size></box></geometry>
-        </collision>
-        <visual name="north_wall_vis">
-          <pose>0 2.525 0.125 0 0 0</pose>
-          <geometry><box><size>9.1 0.05 0.25</size></box></geometry>
-          <material><ambient>0.55 0.47 0.33 1</ambient><diffuse>0.55 0.47 0.33 1</diffuse></material>
-        </visual>
-
-        <collision name="south_wall_col">
-          <pose>0 -2.525 0.125 0 0 0</pose>
-          <geometry><box><size>9.1 0.05 0.25</size></box></geometry>
-        </collision>
-        <visual name="south_wall_vis">
-          <pose>0 -2.525 0.125 0 0 0</pose>
-          <geometry><box><size>9.1 0.05 0.25</size></box></geometry>
-          <material><ambient>0.55 0.47 0.33 1</ambient><diffuse>0.55 0.47 0.33 1</diffuse></material>
-        </visual>
-
-        <collision name="east_wall_col">
-          <pose>4.525 0 0.125 0 0 0</pose>
-          <geometry><box><size>0.05 5.0 0.25</size></box></geometry>
-        </collision>
-        <visual name="east_wall_vis">
-          <pose>4.525 0 0.125 0 0 0</pose>
-          <geometry><box><size>0.05 5.0 0.25</size></box></geometry>
-          <material><ambient>0.55 0.47 0.33 1</ambient><diffuse>0.55 0.47 0.33 1</diffuse></material>
-        </visual>
-
-        <collision name="west_wall_col">
-          <pose>-4.525 0 0.125 0 0 0</pose>
-          <geometry><box><size>0.05 5.0 0.25</size></box></geometry>
-        </collision>
-        <visual name="west_wall_vis">
-          <pose>-4.525 0 0.125 0 0 0</pose>
-          <geometry><box><size>0.05 5.0 0.25</size></box></geometry>
-          <material><ambient>0.55 0.47 0.33 1</ambient><diffuse>0.55 0.47 0.33 1</diffuse></material>
-        </visual>
+        <collision name="top_c"><pose>4.5 0.025 0.15 0 0 0</pose><geometry><box><size>9.1 0.05 0.30</size></box></geometry></collision>
+        <visual name="top_v"><pose>4.5 0.025 0.15 0 0 0</pose><geometry><box><size>9.1 0.05 0.30</size></box></geometry><material><ambient>0.6 0.5 0.35 0.5</ambient><diffuse>0.6 0.5 0.35 0.5</diffuse></material></visual>
+        <collision name="bot_c"><pose>4.5 -5.025 0.15 0 0 0</pose><geometry><box><size>9.1 0.05 0.30</size></box></geometry></collision>
+        <visual name="bot_v"><pose>4.5 -5.025 0.15 0 0 0</pose><geometry><box><size>9.1 0.05 0.30</size></box></geometry><material><ambient>0.6 0.5 0.35 0.5</ambient><diffuse>0.6 0.5 0.35 0.5</diffuse></material></visual>
+        <collision name="left_c"><pose>-0.025 -2.5 0.15 0 0 0</pose><geometry><box><size>0.05 5.0 0.30</size></box></geometry></collision>
+        <visual name="left_v"><pose>-0.025 -2.5 0.15 0 0 0</pose><geometry><box><size>0.05 5.0 0.30</size></box></geometry><material><ambient>0.6 0.5 0.35 0.5</ambient><diffuse>0.6 0.5 0.35 0.5</diffuse></material></visual>
+        <collision name="right_c"><pose>9.025 -2.5 0.15 0 0 0</pose><geometry><box><size>0.05 5.0 0.30</size></box></geometry></collision>
+        <visual name="right_v"><pose>9.025 -2.5 0.15 0 0 0</pose><geometry><box><size>0.05 5.0 0.30</size></box></geometry><material><ambient>0.6 0.5 0.35 0.5</ambient><diffuse>0.6 0.5 0.35 0.5</diffuse></material></visual>
       </link>
     </model>
 
-    <!-- =============================================================== -->
-    <!-- APPROXIMATE ZONES (2027 coordinates still need confirmation)    -->
-    <!-- =============================================================== -->
-    <model name="starting_zone">
+    <model name="starting_zone"><static>true</static><pose>1.000 -1.000 0.002 0 0 0</pose>
+      <link name="link"><visual name="vis"><geometry><box><size>2.000 2.000 0.004</size></box></geometry><material><ambient>0.65 0.92 0.65 1.0</ambient><diffuse>0.65 0.92 0.65 1.0</diffuse></material></visual></link></model>
+    <model name="construction_zone"><static>true</static><pose>1.000 -4.250 0.002 0 0 0</pose>
+      <link name="link"><visual name="vis"><geometry><box><size>2.000 1.500 0.004</size></box></geometry><material><ambient>0.65 0.82 0.95 1.0</ambient><diffuse>0.65 0.82 0.95 1.0</diffuse></material></visual></link></model>
+    <model name="excavation_zone"><static>true</static><pose>8.250 -2.500 0.002 0 0 0</pose>
+      <link name="link"><visual name="vis"><geometry><box><size>1.500 5.000 0.004</size></box></geometry><material><ambient>0.96 0.72 0.78 1.0</ambient><diffuse>0.96 0.72 0.78 1.0</diffuse></material></visual></link></model>
+
+    <!-- Visual-only Berm Target markings inside Construction Zone -->
+    <model name="berm_target_markings">
       <static>true</static>
-      <pose>-3.2 0.0 0.002 0 0 0</pose>
+      <pose>1.000 -4.250 0.004 0 0 0</pose>
       <link name="link">
-        <visual name="visual">
-          <geometry><box><size>2.0 2.0 0.004</size></box></geometry>
-          <material><ambient>0.2 0.45 0.8 1</ambient><diffuse>0.2 0.45 0.8 1</diffuse></material>
-        </visual>
+        <visual name="red_border"><geometry><box><size>1.250 0.900 0.002</size></box></geometry><material><ambient>0.85 0.15 0.15 1</ambient><diffuse>0.85 0.15 0.15 1</diffuse></material></visual>
+        <visual name="white_region"><pose>0 0 0.001 0 0 0</pose><geometry><box><size>1.190 0.840 0.002</size></box></geometry><material><ambient>0.96 0.96 0.96 1</ambient><diffuse>0.96 0.96 0.96 1</diffuse></material></visual>
+        <visual name="green_berm"><pose>0 0 0.002 0 0 0</pose><geometry><cylinder><radius>0.342</radius><length>0.002</length></cylinder></geometry><material><ambient>0.2 0.75 0.3 1</ambient><diffuse>0.2 0.75 0.3 1</diffuse></material></visual>
+        <visual name="centre_marker"><pose>0 0 0.003 0 0 0</pose><geometry><cylinder><radius>0.06</radius><length>0.003</length></cylinder></geometry><material><ambient>0.95 0.1 0.1 1</ambient><diffuse>0.95 0.1 0.1 1</diffuse></material></visual>
       </link>
     </model>
 
-    <model name="excavation_zone">
-      <static>true</static>
-      <pose>2.5 1.3 0.002 0 0 0</pose>
-      <link name="link">
-        <visual name="visual">
-          <geometry><box><size>2.5 2.0 0.004</size></box></geometry>
-          <material><ambient>0.85 0.45 0.15 1</ambient><diffuse>0.85 0.45 0.15 1</diffuse></material>
-        </visual>
-      </link>
-    </model>
+    <model name="R1"><static>true</static><pose>0.36 -2.7 0.140 0 0 0</pose>
+      <link name="link"><collision name="col"><geometry><cylinder><radius>0.175</radius><length>0.280</length></cylinder></geometry></collision><visual name="vis"><geometry><cylinder><radius>0.175</radius><length>0.280</length></cylinder></geometry><material><ambient>0.45 0.46 0.48 1</ambient><diffuse>0.45 0.46 0.48 1</diffuse></material></visual></link></model>
+    <model name="R2"><static>true</static><pose>2.65 -0.78 0.150 0 0 0</pose>
+      <link name="link"><collision name="col"><geometry><cylinder><radius>0.180</radius><length>0.300</length></cylinder></geometry></collision><visual name="vis"><geometry><cylinder><radius>0.180</radius><length>0.300</length></cylinder></geometry><material><ambient>0.45 0.46 0.48 1</ambient><diffuse>0.45 0.46 0.48 1</diffuse></material></visual></link></model>
+    <model name="R3"><static>true</static><pose>7.12 -0.5 0.130 0 0 0</pose>
+      <link name="link"><collision name="col"><geometry><cylinder><radius>0.170</radius><length>0.260</length></cylinder></geometry></collision><visual name="vis"><geometry><cylinder><radius>0.170</radius><length>0.260</length></cylinder></geometry><material><ambient>0.45 0.46 0.48 1</ambient><diffuse>0.45 0.46 0.48 1</diffuse></material></visual></link></model>
+    <model name="R4"><static>true</static><pose>5.1 -4.42 0.160 0 0 0</pose>
+      <link name="link"><collision name="col"><geometry><cylinder><radius>0.190</radius><length>0.320</length></cylinder></geometry></collision><visual name="vis"><geometry><cylinder><radius>0.190</radius><length>0.320</length></cylinder></geometry><material><ambient>0.45 0.46 0.48 1</ambient><diffuse>0.45 0.46 0.48 1</diffuse></material></visual></link></model>
+    <model name="R5"><static>true</static><pose>5.75 -3.96 0.140 0 0 0</pose>
+      <link name="link"><collision name="col"><geometry><cylinder><radius>0.175</radius><length>0.280</length></cylinder></geometry></collision><visual name="vis"><geometry><cylinder><radius>0.175</radius><length>0.280</length></cylinder></geometry><material><ambient>0.45 0.46 0.48 1</ambient><diffuse>0.45 0.46 0.48 1</diffuse></material></visual></link></model>
+    <model name="R6"><static>true</static><pose>6.55 -3.5 0.125 0 0 0</pose>
+      <link name="link"><collision name="col"><geometry><cylinder><radius>0.160</radius><length>0.250</length></cylinder></geometry></collision><visual name="vis"><geometry><cylinder><radius>0.160</radius><length>0.250</length></cylinder></geometry><material><ambient>0.45 0.46 0.48 1</ambient><diffuse>0.45 0.46 0.48 1</diffuse></material></visual></link></model>
+    <model name="R7"><static>true</static><pose>8.07 -0.95 0.135 0 0 0</pose>
+      <link name="link"><collision name="col"><geometry><cylinder><radius>0.170</radius><length>0.270</length></cylinder></geometry></collision><visual name="vis"><geometry><cylinder><radius>0.170</radius><length>0.270</length></cylinder></geometry><material><ambient>0.45 0.46 0.48 1</ambient><diffuse>0.45 0.46 0.48 1</diffuse></material></visual></link></model>
+    <model name="R8"><static>true</static><pose>8.75 -0.62 0.120 0 0 0</pose>
+      <link name="link"><collision name="col"><geometry><cylinder><radius>0.150</radius><length>0.240</length></cylinder></geometry></collision><visual name="vis"><geometry><cylinder><radius>0.150</radius><length>0.240</length></cylinder></geometry><material><ambient>0.45 0.46 0.48 1</ambient><diffuse>0.45 0.46 0.48 1</diffuse></material></visual></link></model>
+    <model name="R9"><static>true</static><pose>8.02 -4.46 0.145 0 0 0</pose>
+      <link name="link"><collision name="col"><geometry><cylinder><radius>0.180</radius><length>0.290</length></cylinder></geometry></collision><visual name="vis"><geometry><cylinder><radius>0.180</radius><length>0.290</length></cylinder></geometry><material><ambient>0.45 0.46 0.48 1</ambient><diffuse>0.45 0.46 0.48 1</diffuse></material></visual></link></model>
 
-    <model name="construction_zone">
-      <static>true</static>
-      <pose>2.5 -1.3 0.002 0 0 0</pose>
-      <link name="link">
-        <visual name="visual">
-          <geometry><box><size>2.5 2.0 0.004</size></box></geometry>
-          <material><ambient>0.2 0.7 0.35 1</ambient><diffuse>0.2 0.7 0.35 1</diffuse></material>
-        </visual>
-      </link>
-    </model>
-
-    <!-- =============================================================== -->
-    <!-- SAND DISPOSAL BIN / BERM IN CONSTRUCTION ZONE                   -->
-    <!-- Placed at Gazebo (2.5, -1.3) -> map (5.7, -1.3)                 -->
-    <!-- =============================================================== -->
-    <model name="sand_disposal_bin">
-      <static>true</static>
-      <pose>2.5 -1.3 0.0 0 0 0</pose>
-      <link name="bin_link">
-        <!-- Base pad of disposal bin (visual) -->
-        <visual name="bin_base">
-          <pose>0 0 0.01 0 0 0</pose>
-          <geometry><box><size>0.80 0.90 0.02</size></box></geometry>
-          <material><ambient>0.65 0.55 0.25 1</ambient><diffuse>0.65 0.55 0.25 1</diffuse></material>
-        </visual>
-        <!-- Back wall (+X side) and side walls (+Y, -Y) forming a U-shaped dump bin -->
-        <collision name="back_wall_col">
-          <pose>0.38 0 0.15 0 0 0</pose>
-          <geometry><box><size>0.06 0.90 0.30</size></box></geometry>
-        </collision>
-        <visual name="back_wall_vis">
-          <pose>0.38 0 0.15 0 0 0</pose>
-          <geometry><box><size>0.06 0.90 0.30</size></box></geometry>
-          <material><ambient>0.9 0.7 0.1 1</ambient><diffuse>0.9 0.7 0.1 1</diffuse></material>
-        </visual>
-        <collision name="left_wall_col">
-          <pose>0 0.42 0.15 0 0 0</pose>
-          <geometry><box><size>0.80 0.06 0.30</size></box></geometry>
-        </collision>
-        <visual name="left_wall_vis">
-          <pose>0 0.42 0.15 0 0 0</pose>
-          <geometry><box><size>0.80 0.06 0.30</size></box></geometry>
-          <material><ambient>0.9 0.7 0.1 1</ambient><diffuse>0.9 0.7 0.1 1</diffuse></material>
-        </visual>
-        <collision name="right_wall_col">
-          <pose>0 -0.42 0.15 0 0 0</pose>
-          <geometry><box><size>0.80 0.06 0.30</size></box></geometry>
-        </collision>
-        <visual name="right_wall_vis">
-          <pose>0 -0.42 0.15 0 0 0</pose>
-          <geometry><box><size>0.80 0.06 0.30</size></box></geometry>
-          <material><ambient>0.9 0.7 0.1 1</ambient><diffuse>0.9 0.7 0.1 1</diffuse></material>
-        </visual>
-        <!-- Sand pile inside the disposal bucket/bin -->
-        <visual name="sand_pile_vis">
-          <pose>0.05 0 0.08 0 0 0</pose>
-          <geometry><box><size>0.55 0.68 0.14</size></box></geometry>
-          <material><ambient>0.82 0.70 0.45 1</ambient><diffuse>0.82 0.70 0.45 1</diffuse></material>
-        </visual>
-      </link>
-    </model>
-
-    <!-- =============================================================== -->
-    <!-- THREE ROCKS (matching phase3_params.yaml dummy detections)      -->
-    <!-- =============================================================== -->
-    <!-- rock_1: Gazebo (-1.6, 1.4) -> map (1.6, 1.4), 0.35 x 0.35 m -->
-    <model name="rock_1">
-      <static>true</static>
-      <pose>-1.6 1.4 0.175 0 0 0</pose>
-      <link name="link">
-        <collision name="collision"><geometry><box><size>0.35 0.35 0.35</size></box></geometry></collision>
-        <visual name="visual">
-          <geometry><box><size>0.35 0.35 0.35</size></box></geometry>
-          <material><ambient>0.42 0.38 0.34 1</ambient><diffuse>0.42 0.38 0.34 1</diffuse></material>
-        </visual>
-      </link>
-    </model>
-
-    <!-- rock_2: Gazebo (-0.4, -1.5) -> map (2.8, -1.5), 0.35 x 0.35 m -->
-    <model name="rock_2">
-      <static>true</static>
-      <pose>-0.4 -1.5 0.16 0 0 0</pose>
-      <link name="link">
-        <collision name="collision"><geometry><box><size>0.35 0.35 0.32</size></box></geometry></collision>
-        <visual name="visual">
-          <geometry><box><size>0.35 0.35 0.32</size></box></geometry>
-          <material><ambient>0.38 0.35 0.32 1</ambient><diffuse>0.38 0.35 0.32 1</diffuse></material>
-        </visual>
-      </link>
-    </model>
-
-    <!-- rock_3: Gazebo (0.5, -0.3) -> map (3.7, -0.3), 0.35 x 0.35 m -->
-    <model name="rock_3">
-      <static>true</static>
-      <pose>0.5 -0.3 0.15 0 0 0</pose>
-      <link name="link">
-        <collision name="collision"><geometry><box><size>0.35 0.35 0.30</size></box></geometry></collision>
-        <visual name="visual">
-          <geometry><box><size>0.35 0.35 0.30</size></box></geometry>
-          <material><ambient>0.45 0.40 0.36 1</ambient><diffuse>0.45 0.40 0.36 1</diffuse></material>
-        </visual>
-      </link>
-    </model>
-
-    <!-- =============================================================== -->
-    <!-- THREE VISIBLE HOLE MARKERS (VISUAL ONLY - FLOOR REMAINS FLAT)   -->
-    <!-- Physical recessed holes are omitted because the floor is a      -->
-    <!-- single flat box collider; these markers have no collision.      -->
-    <!-- =============================================================== -->
-    <!-- hole_1: Gazebo (-1.6, -1.5) -> map (1.6, -1.5), 0.60 x 0.60 m -->
-    <model name="hole_1">
-      <static>true</static>
-      <pose>-1.6 -1.5 0.003 0 0 0</pose>
-      <link name="link">
-        <visual name="visual">
-          <geometry><cylinder><radius>0.30</radius><length>0.006</length></cylinder></geometry>
-          <material><ambient>0.22 0.16 0.12 1</ambient><diffuse>0.22 0.16 0.12 1</diffuse></material>
-        </visual>
-      </link>
-    </model>
-
-    <!-- hole_2: Gazebo (-0.4, 1.5) -> map (2.8, 1.5), 0.60 x 0.60 m -->
-    <model name="hole_2">
-      <static>true</static>
-      <pose>-0.4 1.5 0.003 0 0 0</pose>
-      <link name="link">
-        <visual name="visual">
-          <geometry><cylinder><radius>0.30</radius><length>0.006</length></cylinder></geometry>
-          <material><ambient>0.22 0.16 0.12 1</ambient><diffuse>0.22 0.16 0.12 1</diffuse></material>
-        </visual>
-      </link>
-    </model>
-
-    <!-- hole_3: Gazebo (3.6, -1.8) -> map (6.8, -1.8), 0.60 x 0.60 m -->
-    <model name="hole_3">
-      <static>true</static>
-      <pose>3.6 -1.8 0.003 0 0 0</pose>
-      <link name="link">
-        <visual name="visual">
-          <geometry><cylinder><radius>0.30</radius><length>0.006</length></cylinder></geometry>
-          <material><ambient>0.22 0.16 0.12 1</ambient><diffuse>0.22 0.16 0.12 1</diffuse></material>
-        </visual>
-      </link>
-    </model>
-
+    <model name="C1"><static>true</static><pose>4.55 -0.5 0 0 0 0</pose>
+      <link name="link"><collision name="col"><pose>0 0 -0.210 0 0 0</pose><geometry><cylinder><radius>0.275</radius><length>0.180</length></cylinder></geometry></collision><visual name="vis"><pose>0 0 -0.210 0 0 0</pose><geometry><cylinder><radius>0.275</radius><length>0.180</length></cylinder></geometry><material><ambient>0.42 0.34 0.22 1</ambient><diffuse>0.42 0.34 0.22 1</diffuse></material></visual></link></model>
+    <model name="C2"><static>true</static><pose>4.44 -2.7 0 0 0 0</pose>
+      <link name="link"><collision name="col"><pose>0 0 -0.210 0 0 0</pose><geometry><cylinder><radius>0.290</radius><length>0.180</length></cylinder></geometry></collision><visual name="vis"><pose>0 0 -0.210 0 0 0</pose><geometry><cylinder><radius>0.290</radius><length>0.180</length></cylinder></geometry><material><ambient>0.42 0.34 0.22 1</ambient><diffuse>0.42 0.34 0.22 1</diffuse></material></visual></link></model>
+    <model name="C3"><static>true</static><pose>3.2 -3.1 0 0 0 0</pose>
+      <link name="link"><collision name="col"><pose>0 0 -0.210 0 0 0</pose><geometry><cylinder><radius>0.280</radius><length>0.180</length></cylinder></geometry></collision><visual name="vis"><pose>0 0 -0.210 0 0 0</pose><geometry><cylinder><radius>0.280</radius><length>0.180</length></cylinder></geometry><material><ambient>0.42 0.34 0.22 1</ambient><diffuse>0.42 0.34 0.22 1</diffuse></material></visual></link></model>
+    <model name="C4"><static>true</static><pose>8.73 -2.75 0 0 0 0</pose>
+      <link name="link"><collision name="col"><pose>0 0 -0.200 0 0 0</pose><geometry><cylinder><radius>0.270</radius><length>0.200</length></cylinder></geometry></collision><visual name="vis"><pose>0 0 -0.200 0 0 0</pose><geometry><cylinder><radius>0.270</radius><length>0.200</length></cylinder></geometry><material><ambient>0.42 0.34 0.22 1</ambient><diffuse>0.42 0.34 0.22 1</diffuse></material></visual></link></model>
   </world>
 </sdf>

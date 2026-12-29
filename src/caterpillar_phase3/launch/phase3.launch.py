@@ -5,8 +5,9 @@ from launch import LaunchDescription
 from launch.actions import DeclareLaunchArgument, IncludeLaunchDescription, TimerAction
 from launch.conditions import IfCondition
 from launch.launch_description_sources import PythonLaunchDescriptionSource
-from launch.substitutions import LaunchConfiguration
+from launch.substitutions import Command, LaunchConfiguration
 from launch_ros.actions import Node, SetParameter
+from launch_ros.parameter_descriptions import ParameterValue
 
 
 def generate_launch_description():
@@ -15,13 +16,12 @@ def generate_launch_description():
     ros_gz_sim_share = get_package_share_directory('ros_gz_sim')
 
     world_file = os.path.join(phase3_share, 'worlds', 'phase3_arena.sdf')
-    urdf_file = os.path.join(phase2_share, 'urdf', 'caterpillar_phase2.urdf')
+    xacro_file = os.path.join(phase2_share, 'urdf', 'caterpillar_robot.urdf.xacro')
     ekf_config = os.path.join(phase2_share, 'config', 'ekf.yaml')
     phase3_params = os.path.join(phase3_share, 'config', 'phase3_params.yaml')
     rviz_config = os.path.join(phase3_share, 'rviz', 'phase3.rviz')
 
-    with open(urdf_file, 'r', encoding='utf-8') as f:
-        robot_description = f.read()
+    robot_description = ParameterValue(Command(['xacro ', xacro_file]), value_type=str)
 
     launch_rviz = LaunchConfiguration('launch_rviz')
     declare_launch_rviz = DeclareLaunchArgument(
@@ -49,7 +49,15 @@ def generate_launch_description():
         ],
     )
 
-    # 3. Spawn robot at Gazebo (-3.2, 0.0, 0.01) -> map/odom origin (0, 0, 0)
+    # 2b. Publish wheel joint states so robot_state_publisher broadcasts all 4 wheel TFs
+    joint_state_publisher = Node(
+        package='joint_state_publisher',
+        executable='joint_state_publisher',
+        output='screen',
+        parameters=[{'use_sim_time': True}],
+    )
+
+    # 3. Spawn robot at Gazebo (1.0, -1.0, 0.115) -> starting zone centre, yaw 0 (+X)
     spawn_robot = TimerAction(
         period=4.0,
         actions=[
@@ -60,9 +68,10 @@ def generate_launch_description():
                 arguments=[
                     '-topic', 'robot_description',
                     '-name', 'caterpillar_robot',
-                    '-x', '-3.2',
-                    '-y', '0.0',
-                    '-z', '0.01',
+                    '-x', '1.0',
+                    '-y', '-1.0',
+                    '-z', '0.115',
+                    '-Y', '0.0',
                 ],
             )
         ],
@@ -82,13 +91,13 @@ def generate_launch_description():
         parameters=[{'use_sim_time': True}],
     )
 
-    # 5. Static map -> odom TF (aligned at startup; future SLAM can replace this)
+    # 5. Static map -> odom TF: maps local odom (0,0,0) to arena starting pose (1.0, -1.0, 0.0)
     map_to_odom_tf = Node(
         package='tf2_ros',
         executable='static_transform_publisher',
         name='map_to_odom_broadcaster',
         arguments=[
-            '--x', '0', '--y', '0', '--z', '0',
+            '--x', '1.0', '--y', '-1.0', '--z', '0',
             '--roll', '0', '--pitch', '0', '--yaw', '0',
             '--frame-id', 'map', '--child-frame-id', 'odom',
         ],
@@ -156,6 +165,7 @@ def generate_launch_description():
         declare_launch_rviz,
         gz_sim,
         robot_state_publisher,
+        joint_state_publisher,
         spawn_robot,
         ros_gz_bridge,
         map_to_odom_tf,

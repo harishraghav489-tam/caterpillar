@@ -13,6 +13,7 @@ install(
 
 install(
   PROGRAMS
+    scripts/generate_arena_world.py
     scripts/dummy_detector_node.py
     scripts/costmap_node.py
     scripts/astar_planner_node.py

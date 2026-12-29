@@ -1,0 +1,86 @@
+# Centralized Caterpillar Robot Geometry & Mechanism Configuration
+# All linear units in metres, angles in radians, mass in kg.
+# Reference origin: base_link = midpoint between front and rear axles (z = wheel_radius above ground).
+# Convention (ROS REP-103): +X Forward, +Y Left, +Z Up, +Yaw Anticlockwise.
+
+# ==============================================================================
+# MEASURED CHASSIS & WHEELBASE DIMENSIONS
+# ==============================================================================
+robot_length: 1.300
+robot_width: 0.600
+robot_height: 0.700
+
+wheel_diameter: 0.220
+wheel_radius: 0.110
+wheel_track: 0.539
+wheelbase: 0.690
+
+# Four-wheel skid-steer centre coordinates relative to base_link
+wheels:
+  front_left:  {x: 0.345,  y: 0.2695,  z: 0.0}
+  front_right: {x: 0.345,  y: -0.2695, z: 0.0}
+  rear_left:   {x: -0.345, y: 0.2695,  z: 0.0}
+  rear_right:  {x: -0.345, y: -0.2695, z: 0.0}
+  width: 0.060   # PROVISIONAL: wheel tire width
+
+# ==============================================================================
+# SENSOR OFFSETS (PROVISIONAL - measure on physical robot)
+# ==============================================================================
+camera:
+  x: 0.600       # PROVISIONAL: front camera X
+  y: 0.000       # PROVISIONAL: front camera Y
+  z: 0.440       # PROVISIONAL: front camera Z above base_link (0.55 m above ground)
+  roll: 0.0      # PROVISIONAL
+  pitch: 0.0     # PROVISIONAL
+  yaw: 0.0       # PROVISIONAL
+
+imu:
+  x: 0.000       # PROVISIONAL: IMU X
+  y: 0.000       # PROVISIONAL: IMU Y
+  z: 0.300       # PROVISIONAL: IMU Z above base_link
+  roll: 0.0      # PROVISIONAL
+  pitch: 0.0     # PROVISIONAL
+  yaw: 0.0       # PROVISIONAL
+
+# ==============================================================================
+# ASYMMETRIC BODY EXTENTS & MECHANISM OFFSETS (PROVISIONAL)
+# ==============================================================================
+extents:
+  front_overhang: 0.650          # PROVISIONAL: +X extent from base_link
+  rear_overhang: 0.950           # PROVISIONAL: -X extent including rear conveyor/buckets
+  left_body_extent: 0.420        # PROVISIONAL: +Y extent including left discharge chute
+  right_body_extent: 0.300       # PROVISIONAL: -Y extent (chassis half-width)
+
+mechanisms:
+  conveyor:
+    x: -0.650                    # PROVISIONAL: conveyor mount X
+    y: 0.000                     # PROVISIONAL
+    z: 0.260                     # PROVISIONAL
+    pitch: 0.45                  # PROVISIONAL: rear inclined angle (rad)
+    length: 0.650                # PROVISIONAL
+    extension: 0.350             # PROVISIONAL: conveyor extension past chassis rear
+  excavation_tip:
+    x: -0.950                    # PROVISIONAL: rear bucket digging position X
+    y: 0.000                     # PROVISIONAL
+    z: -0.040                    # PROVISIONAL: near ground level
+  hopper:
+    x: 0.000                     # PROVISIONAL: central sand storage hopper X
+    y: 0.000                     # PROVISIONAL
+    z: 0.280                     # PROVISIONAL
+    length: 0.550                # PROVISIONAL
+    width: 0.420                 # PROVISIONAL
+    height: 0.240                # PROVISIONAL
+  dump_outlet:
+    x: 0.000                     # PROVISIONAL: left-side sand discharge outlet X
+    y: 0.420                     # PROVISIONAL: left-side (+Y) discharge outlet Y
+    z: 0.320                     # PROVISIONAL
+    max_discharge_extension: 0.250  # PROVISIONAL
+    sand_landing_offset_y: 0.400    # PROVISIONAL: additional +Y landing offset
+
+# ==============================================================================
+# MASS PROPERTIES (PROVISIONAL)
+# ==============================================================================
+mass:
+  empty_robot_mass: 55.0         # PROVISIONAL (kg)
+  loaded_robot_mass: 75.0        # PROVISIONAL (kg)
+  use_loaded_mass: false         # PROVISIONAL

@@ -22,19 +22,30 @@ Visualization Manager:
         Value: /robot_description
       Enabled: true
       Name: RobotModel
+    - Class: rviz_default_plugins/Polygon
+      Color: 0; 255; 100
+      Enabled: true
+      Name: Robot Asymmetric Footprint
+      Topic:
+        Value: /robot_footprint
     - Class: rviz_default_plugins/Odometry
       Covariance:
-        Orientation:
-          Value: false
-        Position:
-          Value: false
         Value: false
       Enabled: true
       Keep: 40
       Name: EKF Pose (/odometry/filtered)
       Topic:
         Value: /odometry/filtered
-    - Alpha: 0.75
+    - Alpha: 0.45
+      Class: rviz_default_plugins/Map
+      Color Scheme: costmap
+      Enabled: false
+      Name: Raw Costmap
+      Topic:
+        Durability Policy: Transient Local
+        Reliability Policy: Reliable
+        Value: /raw_costmap
+    - Alpha: 0.70
       Class: rviz_default_plugins/Map
       Color Scheme: costmap
       Enabled: true
@@ -42,38 +53,106 @@ Visualization Manager:
       Topic:
         Durability Policy: Transient Local
         Reliability Policy: Reliable
-        Value: /costmap/inflated
+        Value: /inflated_costmap
+    - Class: rviz_default_plugins/Marker
+      Enabled: true
+      Name: Camera FOV (Green)
+      Topic:
+        Value: /perception/camera_fov_marker
     - Class: rviz_default_plugins/MarkerArray
       Enabled: true
-      Name: Rock & Hole Footprints
+      Name: Rocks (Blue) & Craters (Red)
       Topic:
         Value: /costmap/hazard_footprints
     - Class: rviz_default_plugins/MarkerArray
       Enabled: true
-      Name: Rectangular Inflation Boxes
+      Name: Inflation Boxes (Orange)
       Topic:
         Value: /costmap/inflation_boxes
     - Class: rviz_default_plugins/MarkerArray
       Enabled: true
-      Name: Start & Goal Markers
+      Name: Goal Markers
       Topic:
         Value: /goal_markers
+    - Class: rviz_default_plugins/Marker
+      Enabled: true
+      Name: Lookahead Point (Purple)
+      Topic:
+        Value: /controller/lookahead_marker
+    - Class: rviz_default_plugins/Marker
+      Enabled: true
+      Name: Live Debug Text
+      Topic:
+        Value: /controller/debug_text
+    - Class: rviz_default_plugins/Path
+      Color: 255; 255; 0
+      Enabled: true
+      Line Style: Lines
+      Line Width: 0.04
+      Name: Raw A* Path (Yellow)
+      Topic:
+        Value: /raw_path
+    - Class: rviz_default_plugins/Path
+      Color: 0; 255; 80
+      Enabled: true
+      Line Style: Lines
+      Line Width: 0.05
+      Name: Smoothed Path (Green)
+      Topic:
+        Value: /smoothed_path
+    - Class: rviz_default_plugins/Path
+      Color: 160; 160; 160
+      Enabled: true
+      Line Style: Lines
+      Line Width: 0.03
+      Name: Previous Path (Grey)
+      Topic:
+        Value: /previous_path
     - Class: rviz_default_plugins/Path
       Color: 0; 220; 255
       Enabled: true
       Line Style: Lines
-      Line Width: 0.05
-      Name: Initial A* Path
+      Line Width: 0.04
+      Name: Predicted Trajectory (Cyan)
       Topic:
-        Value: /planned_path
+        Value: /controller/predicted_trajectory
     - Class: rviz_default_plugins/Path
-      Color: 255; 0; 200
+      Color: 255; 30; 30
       Enabled: true
       Line Style: Lines
-      Line Width: 0.06
-      Name: Replanned A* Path
+      Line Width: 0.05
+      Name: Unsafe Predicted Trajectory (Red)
       Topic:
-        Value: /replanned_path
+        Value: /controller/unsafe_trajectory
+    - Class: rviz_default_plugins/Path
+      Color: 255; 140; 0
+      Enabled: true
+      Line Style: Lines
+      Line Width: 0.05
+      Name: Recovery Reverse Trajectory (Orange)
+      Topic:
+        Value: /recovery/reverse_path
+    - Class: rviz_default_plugins/Path
+      Color: 0; 220; 80
+      Enabled: true
+      Line Style: Lines
+      Line Width: 0.04
+      Name: Verified Free Corridor (Green)
+      Topic:
+        Value: /recovery/safe_pose_history
+    - Class: rviz_default_plugins/Path
+      Color: 0; 255; 255
+      Enabled: true
+      Line Style: Lines
+      Line Width: 0.05
+      Name: Recovery Selected Route (Cyan)
+      Topic:
+        Value: /recovery/selected_route
+    - Class: rviz_default_plugins/MarkerArray
+      Enabled: true
+      Name: Recovery Waypoints (Yellow)
+      Topic:
+        Value: /recovery/markers
   Global Options:
     Fixed Frame: map
     Frame Rate: 30
@@ -83,8 +162,8 @@ Visualization Manager:
       Class: rviz_default_plugins/Orbit
       Distance: 11.0
       Focal Point:
-        X: 3.0
-        Y: 0.0
+        X: 4.5
+        Y: -2.5
         Z: 0.0
       Name: Current View
       Pitch: 1.05

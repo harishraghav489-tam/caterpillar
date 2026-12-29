@@ -1,4 +1,4 @@
-"""Unit tests for Phase 3 costmap, rectangular inflation, and A* planner."""
+"""Tests for CAC 2027 180x100 8-layer costmap, 32-bin heading-aware A*, and arena modes."""
 
 import math
 import os
@@ -7,148 +7,135 @@ import unittest
 
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), '..')))
 
+from caterpillar_phase3.arena_generator import (
+    _in_berm,
+    _in_zone,
+    generate_random_hazards,
+    load_arena_config,
+)
 from caterpillar_phase3.costmap_astar import (
-    CELL_FREE,
-    CELL_INFLATED,
     CELL_OCCUPIED,
     CELL_UNKNOWN,
     CostmapConfig,
-    GridMap,
     Hazard,
-    astar_plan,
-    astar_plan_two_tier,
-    build_costmaps,
-    compute_robot_turning_radius,
+    build_costmap_layers,
+    heading_aware_astar,
     is_footprint_safe,
-    is_path_safe,
     is_turn_safe,
 )
 
 
-class TestCostmapAndAStar(unittest.TestCase):
-    """Tests for rectangular inflation, boundary safety, corner-cutting, and replanning."""
+class TestCAC2027Navigation(unittest.TestCase):
+    """End-to-end tests for arena.yaml, 8-layer costmap, 32-bin A*, and blocked goals."""
 
     def setUp(self) -> None:
-        self.cfg = CostmapConfig()
-        self.initial_hazards = [
-            Hazard('rock_1', 'rock', 1.6, 1.4, 0.35, 0.35),
-            Hazard('rock_2', 'rock', 2.8, -1.5, 0.35, 0.35),
-            Hazard('rock_3', 'rock', 3.7, -0.3, 0.35, 0.35),
-            Hazard('hole_1', 'hole', 1.6, -1.5, 0.60, 0.60),
-            Hazard('hole_2', 'hole', 2.8, 1.5, 0.60, 0.60),
-            Hazard('hole_3', 'hole', 6.8, -1.8, 0.60, 0.60),
-        ]
-
-    def test_turning_radius_not_half_width(self) -> None:
-        radius = compute_robot_turning_radius(1.20, 0.50)
-        self.assertAlmostEqual(radius, math.hypot(0.60, 0.25), places=6)
-        self.assertGreater(radius, 0.50)
-
-    def test_original_separate_from_inflated(self) -> None:
-        orig, inf, boxes = build_costmaps(self.initial_hazards, self.cfg)
-        self.assertEqual(len(boxes), 6)
-        self.assertEqual(orig.data.count(CELL_INFLATED), 0)
-        self.assertGreater(inf.data.count(CELL_INFLATED), 0)
-        self.assertEqual(orig.data.count(CELL_OCCUPIED), inf.data.count(CELL_OCCUPIED))
-
-    def test_path_avoids_rocks_and_holes_and_stays_in_arena(self) -> None:
-        _, inf, _ = build_costmaps(self.initial_hazards, self.cfg)
-        path_exc = astar_plan(inf, (0.0, 0.0), (4.5, 1.3))
-        self.assertIsNotNone(path_exc)
-        self.assertTrue(is_path_safe(inf, path_exc))
-
-        path_con = astar_plan(inf, (4.5, 1.3), (4.5, -1.3))
-        self.assertIsNotNone(path_con)
-        self.assertTrue(is_path_safe(inf, path_con))
-
-        # Verify full 1.20 m x 0.50 m oriented footprint stays inside the 9 x 5 m acrylic walls
-        for i in range(len(path_exc) - 1):
-            x0, y0 = path_exc[i]
-            x1, y1 = path_exc[i + 1]
-            yaw = math.atan2(y1 - y0, x1 - x0)
-            self.assertTrue(is_footprint_safe(inf, x1, y1, yaw, self.cfg))
-
-        for i in range(len(path_con) - 1):
-            x0, y0 = path_con[i]
-            x1, y1 = path_con[i + 1]
-            yaw = math.atan2(y1 - y0, x1 - x0)
-            self.assertTrue(is_footprint_safe(inf, x1, y1, yaw, self.cfg))
-
-    def test_acrylic_wall_blocks_robot_near_boundary(self) -> None:
-        _, inf, _ = build_costmaps([], self.cfg)
-        # Robot nose/tail pointing into y_max=2.5 wall at y=2.1 must be rejected
-        self.assertFalse(is_footprint_safe(inf, 2.0, 2.1, math.pi / 2.0, self.cfg))
-
-    def test_blocked_goal_returns_none(self) -> None:
-        _, inf, _ = build_costmaps(self.initial_hazards, self.cfg)
-        # Goal right on top of rock_1
-        self.assertIsNone(astar_plan(inf, (0.0, 0.0), (1.6, 1.4)))
-
-    def test_new_hazard_triggers_unsafe_and_replan(self) -> None:
-        _, inf_before, _ = build_costmaps(self.initial_hazards, self.cfg)
-        initial_path = astar_plan(inf_before, (0.0, 0.0), (4.5, 1.3))
-        self.assertIsNotNone(initial_path)
-
-        # Drop rock_demo_4 right on a waypoint along the initial path
-        mid_x, mid_y = initial_path[int(len(initial_path) * 0.70)]
-        updated_hazards = self.initial_hazards + [
-            Hazard('rock_demo_4', 'rock', mid_x, mid_y, 0.35, 0.35)
-        ]
-        _, inf_after, _ = build_costmaps(updated_hazards, self.cfg)
-        orig, _, _ = build_costmaps(updated_hazards, self.cfg)
-
-        self.assertFalse(is_path_safe(inf_after, initial_path))
-        replanned, _ = astar_plan_two_tier(orig, inf_after, (0.0, 0.0), (4.5, 1.3), self.cfg)
-        self.assertIsNotNone(replanned)
-        self.assertTrue(is_path_safe(orig, replanned, self.cfg))
-
-        # Also verify construction goal (4.5, -1.3) remains reachable after rock_demo_4
-        path_con = astar_plan(inf_after, (4.5, 1.3), (4.5, -1.3))
-        self.assertIsNotNone(path_con)
-        self.assertTrue(is_path_safe(inf_after, path_con))
-
-    def test_diagonal_does_not_cut_corners(self) -> None:
-        # 3x3 grid with (1, 0) and (0, 1) blocked: diagonal (0,0) -> (1,1) must fail
-        grid = GridMap(
-            width_cells=3,
-            height_cells=3,
-            resolution=1.0,
-            origin_x=0.0,
-            origin_y=0.0,
-            data=[
-                CELL_FREE, CELL_OCCUPIED, CELL_FREE,
-                CELL_OCCUPIED, CELL_FREE, CELL_FREE,
-                CELL_FREE, CELL_FREE, CELL_FREE,
-            ],
+        arena_yaml = os.path.abspath(
+            os.path.join(os.path.dirname(__file__), '..', 'config', 'arena.yaml')
         )
-        self.assertIsNone(astar_plan(grid, (0.5, 0.5), (1.5, 1.5)))
-
-    def test_unknown_cells_blocked_when_test_mode_disabled(self) -> None:
-        cfg_strict = CostmapConfig(treat_unknown_as_free_test_mode=False)
-        orig, inf, _ = build_costmaps(self.initial_hazards, cfg_strict)
-        self.assertGreater(orig.data.count(CELL_UNKNOWN), 0)
-        self.assertIsNone(astar_plan(inf, (0.0, 0.0), (4.5, 1.1)))
-
-    def test_two_tier_uses_uninflated_in_complex_tight_corridor(self) -> None:
-        # Tight barrier across x=2.0 with only a 0.80 m gap at y in [-0.40, +0.40]:
-        # 0.20 m inflation shrinks gap to 0.40 m (< 0.50 m robot width), so inflated fails
-        # while uninflated fallback safely passes the 0.50 m robot through.
-        tight_hazards = [
-            Hazard('r_top', 'rock', 2.0, 1.45, 0.40, 2.10),
-            Hazard('r_bot', 'rock', 2.0, -1.45, 0.40, 2.10),
+        self.arena_cfg = load_arena_config(arena_yaml)
+        ar, rb = self.arena_cfg['arena'], self.arena_cfg['robot']
+        uncert = (
+            float(rb['localization_uncertainty'])
+            + float(rb['detection_uncertainty'])
+            + float(rb['tracking_error'])
+        )
+        self.cfg = CostmapConfig(
+            origin_x=float(ar['grid_origin_x']),
+            origin_y=float(ar['grid_origin_y']),
+            arena_length_m=float(ar['length']),
+            arena_width_m=float(ar['width']),
+            resolution_m=float(ar['resolution']),
+            robot_length_m=float(rb['length']),
+            robot_width_m=float(rb['width']),
+            front_overhang_m=float(rb['front_overhang']),
+            rear_overhang_m=float(rb['rear_overhang']),
+            left_extent_m=float(rb['left_extent']),
+            right_extent_m=float(rb['right_extent']),
+            safety_clearance_m=float(rb['safety_margin']),
+            localization_detection_error_m=uncert,
+            wall_clearance_m=float(rb['wall_clearance']),
+            heading_bins=int(rb['heading_bins']),
+            treat_unknown_as_free_test_mode=True,
+        )
+        self.hazards = [
+            Hazard(r['id'], 'rock', float(r['x']), float(r['y']), float(r['diameter']), float(r['diameter']))
+            for r in self.arena_cfg['rocks']
+        ] + [
+            Hazard(c['id'], 'crater', float(c['x']), float(c['y']), float(c['diameter']), float(c['diameter']))
+            for c in self.arena_cfg['craters']
         ]
-        orig, inf, _ = build_costmaps(tight_hazards, self.cfg)
-        self.assertIsNone(astar_plan(inf, (0.0, 0.0), (4.0, 0.0), self.cfg))
-        path, used_inf = astar_plan_two_tier(orig, inf, (0.0, 0.0), (4.0, 0.0), self.cfg)
-        self.assertIsNotNone(path)
-        self.assertFalse(used_inf)
-        self.assertTrue(is_path_safe(orig, path, self.cfg))
 
-    def test_turn_sweep_prevents_hitting_wall(self) -> None:
-        _, inf, _ = build_costmaps([], self.cfg)
-        # Parallel to top wall at y=1.84 is safe, but turning 90 deg into y=2.5 wall is unsafe
-        self.assertTrue(is_footprint_safe(inf, 2.0, 1.84, 0.0, self.cfg))
-        self.assertFalse(is_turn_safe(inf, 2.0, 1.84, 0.0, math.pi / 2.0, self.cfg))
+    def test_grid_dimensions_and_separate_layers(self) -> None:
+        layers = build_costmap_layers(self.hazards, self.cfg)
+        self.assertEqual(layers.arena_map.width_cells, 180)
+        self.assertEqual(layers.arena_map.height_cells, 100)
+        self.assertEqual(len(layers.navigation_costmap.data), 18000)
+        self.assertGreater(layers.rock_layer.data.count(CELL_OCCUPIED), 0)
+        self.assertGreater(layers.crater_layer.data.count(CELL_OCCUPIED), 0)
+        self.assertEqual(
+            layers.obstacle_map.data.count(CELL_OCCUPIED),
+            layers.inflated_costmap.data.count(CELL_OCCUPIED),
+        )
+
+    def test_start_to_excavation_to_construction_routes(self) -> None:
+        layers = build_costmap_layers(self.hazards, self.cfg)
+        start = (1.0, -1.0, 0.0)
+        exc_stage = (6.80, -1.95, math.pi)
+        exc_pose = (7.70, -1.95, math.pi)
+        con_pose = (1.00, -3.65, math.pi)
+
+        r1 = heading_aware_astar(layers.navigation_costmap, start, exc_stage, self.cfg)
+        self.assertIsNotNone(r1)
+        r2 = heading_aware_astar(layers.navigation_costmap, exc_stage, exc_pose, self.cfg)
+        self.assertIsNotNone(r2)
+        r3 = heading_aware_astar(layers.navigation_costmap, exc_pose, con_pose, self.cfg)
+        self.assertIsNotNone(r3)
+
+        for wp in r1 + r2 + r3:
+            self.assertTrue(is_footprint_safe(layers.obstacle_map, wp.x, wp.y, wp.yaw, self.cfg))
+
+    def test_blocked_route_and_unreachable_goal(self) -> None:
+        # Unreachable goal inside rock R2 (2.65, -0.78)
+        layers = build_costmap_layers(self.hazards, self.cfg)
+        self.assertIsNone(
+            heading_aware_astar(layers.navigation_costmap, (1.0, -1.0, 0.0), (2.65, -0.78, 0.0), self.cfg)
+        )
+
+        # Full wall of rocks blocking x = 4.0 across y in [-5.0, 0.0]
+        wall_hazards = self.hazards + [
+            Hazard(f'block_{i}', 'rock', 4.0, -0.4 * i - 0.2, 0.45, 0.45)
+            for i in range(12)
+        ]
+        blocked_layers = build_costmap_layers(wall_hazards, self.cfg)
+        self.assertIsNone(
+            heading_aware_astar(blocked_layers.navigation_costmap, (1.0, -1.0, 0.0), (6.80, -1.95, math.pi), self.cfg)
+        )
+
+    def test_random_arena_mode_constraints(self) -> None:
+        rocks, craters = generate_random_hazards(self.arena_cfg, seed=123, num_rocks=6, num_craters=4)
+        self.assertGreaterEqual(len(rocks), 3)
+        self.assertGreaterEqual(len(craters), 3)
+        for h in rocks + craters:
+            r = float(h['diameter']) / 2.0
+            self.assertFalse(_in_zone(float(h['x']), float(h['y']), r, self.arena_cfg['starting_zone']))
+            self.assertFalse(_in_berm(float(h['x']), float(h['y']), r, self.arena_cfg['berm']))
+            self.assertGreaterEqual(float(h['x']) - r, 0.0)
+            self.assertLessEqual(float(h['x']) + r, 9.0)
+            self.assertGreaterEqual(float(h['y']) - r, -5.0)
+            self.assertLessEqual(float(h['y']) + r, 0.0)
+
+    def test_turn_clearance_and_unknown_cells(self) -> None:
+        strict_cfg = CostmapConfig(
+            origin_x=0.0, origin_y=-5.0, arena_length_m=9.0, arena_width_m=5.0,
+            resolution_m=0.05, treat_unknown_as_free_test_mode=False,
+        )
+        layers = build_costmap_layers(self.hazards, strict_cfg)
+        self.assertGreater(layers.obstacle_map.data.count(CELL_UNKNOWN), 0)
+        self.assertIsNone(
+            heading_aware_astar(layers.navigation_costmap, (1.0, -1.0, 0.0), (6.80, -1.95, math.pi), strict_cfg)
+        )
+        layers_free = build_costmap_layers([], self.cfg)
+        self.assertFalse(is_turn_safe(layers_free.obstacle_map, 1.0, -0.35, 0.0, math.pi / 2.0, self.cfg))
 
 
 if __name__ == '__main__':

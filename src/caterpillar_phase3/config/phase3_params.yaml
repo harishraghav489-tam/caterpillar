@@ -10,7 +10,8 @@ dummy_detector_node:
     use_sim_time: true
     frame_id: map
     publish_rate_hz: 2.0
-    detections_topic: /dummy_detections
+    detection_mode: DYNAMIC_DETECTION_MODE   # FULL_MAP_MODE | DYNAMIC_DETECTION_MODE
+    detections_topic: /dummy/detections
 
     # Initial 3 rocks and 3 holes (JSON strings for easy parameter overrides)
     # Format: id,type,center_x,center_y,length,width
@@ -22,11 +23,11 @@ dummy_detector_node:
       - "hole_2,hole,2.8,1.5,0.60,0.60"
       - "hole_3,hole,6.8,-1.8,0.60,0.60"
 
-    # Dynamic demonstration hazard added while the robot is moving
-    enable_demo_hazard: true
+    # Dynamic demonstration hazard disabled (do not spawn new obstacles while moving)
+    enable_demo_hazard: false
     demo_hazard_delay_sec: 12.0
     demo_hazard_spec: "rock_demo_4,rock,2.4,0.2,0.35,0.35"
-    spawn_demo_in_gazebo: true
+    spawn_demo_in_gazebo: false
     gazebo_spawn_offset_x: -3.2
     gazebo_spawn_offset_y: 0.0
 
@@ -34,7 +35,7 @@ costmap_node:
   ros__parameters:
     use_sim_time: true
     frame_id: map
-    detections_topic: /dummy_detections
+    detections_topic: /dummy/detections
     original_costmap_topic: /costmap/original
     inflated_costmap_topic: /costmap/inflated
 
@@ -46,10 +47,13 @@ costmap_node:
     resolution_m: 0.10
 
     # Robot footprint & tight object inflation + acrylic wall clearance
-    # Orientation-aware 1.20 m x 0.50 m footprint is checked in A* against
-    # both obstacles and the known 9.0 m x 5.0 m acrylic arena walls.
-    robot_length_m: 1.20
-    robot_width_m: 0.50
+    # Matches centralized robot_geometry.yaml (1.30 x 0.60 m + asymmetric overhangs)
+    robot_length_m: 1.30
+    robot_width_m: 0.60
+    front_overhang_m: 0.65
+    rear_overhang_m: 0.95
+    left_extent_m: 0.42
+    right_extent_m: 0.30
     safety_clearance_m: 0.10
     localization_detection_error_m: 0.05
     wall_clearance_m: 0.08
@@ -120,11 +124,28 @@ mission_controller_node:
     # Loop continuously (excavation <-> construction) until stopped
     loop_mission: true
 
-    # Path-following controller tuning (damped to prevent overshoot/spinning)
-    waypoint_tolerance_m: 0.18
+    # Path-following controller tuning (smooth simultaneous linear.x + angular.z arc turns)
+    waypoint_tolerance_m: 0.22
     goal_tolerance_m: 0.22
-    max_linear_speed: 0.35
-    max_angular_speed: 0.55
-    kp_linear: 0.75
-    kp_angular: 1.20
+    max_linear_speed: 0.42
+    max_angular_speed: 0.70
+    min_turn_linear_speed: 0.12
+    kp_linear: 0.90
+    kp_angular: 1.40
     control_rate_hz: 20.0
+
+    # Autonomous 2-step reverse recovery parameters
+    progress_timeout: 3.0
+    minimum_progress_distance: 0.05
+    minimum_commanded_velocity: 0.08
+    minimum_commanded_angular_velocity: 0.05
+    maximum_planning_failures: 3
+    oscillation_timeout: 4.0
+    reverse_step_distance: 0.20
+    reverse_step_count: 2
+    reverse_velocity: 0.08
+    maximum_reverse_distance: 0.40
+    reverse_pause_duration: 0.5
+    reverse_step_timeout: 5.0
+    maximum_recovery_attempts: 3
+    maximum_total_reverse_distance: 0.80

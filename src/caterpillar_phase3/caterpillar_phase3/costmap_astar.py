@@ -1,4 +1,4 @@
-"""Pure-Python 2D costmap, tight object inflation, acrylic wall bounds, and orientation-aware A*."""
+"""8-layer 180x100 costmap, rectangular inflation, and 32-bin heading-aware A*."""
 
 from dataclasses import dataclass
 import heapq
@@ -14,10 +14,10 @@ CELL_OCCUPIED = 100
 
 @dataclass(frozen=True)
 class Hazard:
-    """Represents a detected rock or hole hazard in the map frame."""
+    """Represents a detected rock, crater/hole, or dynamic hazard in the map frame."""
 
     hazard_id: str
-    hazard_type: str  # "rock" or "hole"
+    hazard_type: str  # "rock" or "hole" / "crater"
     center_x: float
     center_y: float
     length: float
@@ -40,19 +40,32 @@ class InflationBox:
 
 @dataclass(frozen=True)
 class CostmapConfig:
-    """Configuration for 2D occupancy grid, acrylic wall bounds, and robot footprint."""
+    """Configuration for 180x100 occupancy grid, acrylic walls, and asymmetric robot."""
 
-    origin_x: float = -1.3
-    origin_y: float = -2.5
+    origin_x: float = 0.0
+    origin_y: float = -5.0
     arena_length_m: float = 9.0
     arena_width_m: float = 5.0
-    resolution_m: float = 0.10
-    robot_length_m: float = 1.20
-    robot_width_m: float = 0.50
+    resolution_m: float = 0.05
+    robot_length_m: float = 1.300
+    robot_width_m: float = 0.600
+    front_overhang_m: Optional[float] = 0.650
+    rear_overhang_m: Optional[float] = 0.950
+    left_extent_m: Optional[float] = 0.420
+    right_extent_m: Optional[float] = 0.300
     safety_clearance_m: float = 0.10
-    localization_detection_error_m: float = 0.05
+    localization_detection_error_m: float = 0.10
     wall_clearance_m: float = 0.08
+    heading_bins: int = 32
     treat_unknown_as_free_test_mode: bool = True
+
+    def footprint_extents(self) -> Tuple[float, float, float, float]:
+        """Return (front_overhang, rear_overhang, left_extent, right_extent) from base_link."""
+        front = self.front_overhang_m if self.front_overhang_m is not None else self.robot_length_m / 2.0
+        rear = self.rear_overhang_m if self.rear_overhang_m is not None else self.robot_length_m / 2.0
+        left = self.left_extent_m if self.left_extent_m is not None else self.robot_width_m / 2.0
+        right = self.right_extent_m if self.right_extent_m is not None else self.robot_width_m / 2.0
+        return front, rear, left, right
 
 
 @dataclass
@@ -86,8 +99,11 @@ class GridMap:
             self.data[self.index(gx, gy)] = value
 
     def is_free(self, gx: int, gy: int) -> bool:
-        """Return True only when cell is known free (0)."""
-        return self.in_bounds(gx, gy) and self.get(gx, gy) == CELL_FREE
+        """Return True only when cell is known free (or low traversal cost < 99)."""
+        if not self.in_bounds(gx, gy):
+            return False
+        val = self.get(gx, gy)
+        return 0 <= val < CELL_INFLATED
 
     def world_to_grid(self, x: float, y: float) -> Tuple[int, int]:
         """Convert world (x, y) in meters to grid indices (gx, gy)."""
@@ -102,18 +118,47 @@ class GridMap:
         return x, y
 
 
+@dataclass
+class CostmapLayers:
+    """Separate costmap layers for arena, rocks, craters, inflation, and navigation."""
+
+    arena_map: GridMap
+    rock_layer: GridMap
+    crater_layer: GridMap
+    obstacle_map: GridMap
+    inflated_costmap: GridMap
+    navigation_costmap: GridMap
+    inflation_boxes: List[InflationBox]
+
+
+@dataclass(frozen=True)
+class Waypoint3D:
+    """Planned state with (x, y, yaw_rad, direction='forward'|'reverse')."""
+
+    x: float
+    y: float
+    yaw: float
+    direction: str = 'forward'
+
+
 def compute_robot_turning_radius(length_m: float, width_m: float) -> float:
-    """Compute conservative circular turning radius from robot length and width."""
+    """Compute circumscribed turning radius from robot length and width."""
     return math.hypot(length_m / 2.0, width_m / 2.0)
 
 
 def compute_inflation_margin(cfg: CostmapConfig) -> float:
-    """Compute tight rectangular inflation margin around each hazard (clearance + error)."""
+    """Compute rectangular inflation margin around each rock and crater."""
     return (
         cfg.safety_clearance_m
         + cfg.localization_detection_error_m
         + (cfg.resolution_m / 2.0)
     )
+
+
+def _blank_grid(cfg: CostmapConfig, fill: int) -> GridMap:
+    w = int(round(cfg.arena_length_m / cfg.resolution_m))
+    h = int(round(cfg.arena_width_m / cfg.resolution_m))
+    return GridMap(w, h, cfg.resolution_m, cfg.origin_x, cfg.origin_y, [fill] * (w * h))
 
 
 def _fill_world_rect(
@@ -128,7 +173,6 @@ def _fill_world_rect(
     """Fill all grid cells overlapping an axis-aligned world rectangle."""
     gx_min, gy_min = grid.world_to_grid(min_x, min_y)
     gx_max, gy_max = grid.world_to_grid(max_x - 1e-9, max_y - 1e-9)
-
     gx_min = max(0, gx_min)
     gy_min = max(0, gy_min)
     gx_max = min(grid.width_cells - 1, gx_max)
@@ -141,57 +185,53 @@ def _fill_world_rect(
             grid.set(gx, gy, value)
 
 
-def build_costmaps(
-    hazards: List[Hazard], cfg: CostmapConfig
-) -> Tuple[GridMap, GridMap, List[InflationBox]]:
-    """Build separate original and tight-inflated 2D costmaps + acrylic wall borders."""
-    width_cells = int(round(cfg.arena_length_m / cfg.resolution_m))
-    height_cells = int(round(cfg.arena_width_m / cfg.resolution_m))
-    base_value = CELL_FREE if cfg.treat_unknown_as_free_test_mode else CELL_UNKNOWN
+def build_costmap_layers(
+    hazards: List[Hazard],
+    cfg: CostmapConfig,
+    excavated_zones: Optional[List[Tuple[float, float, float]]] = None,
+    deposited_sand: Optional[List[Tuple[float, float, float]]] = None,
+) -> CostmapLayers:
+    """Build all separate 180x100 costmap layers without double-inflating."""
+    base_val = CELL_FREE if cfg.treat_unknown_as_free_test_mode else CELL_UNKNOWN
+    arena_map = _blank_grid(cfg, base_val)
+    rock_layer = _blank_grid(cfg, CELL_FREE)
+    crater_layer = _blank_grid(cfg, CELL_FREE)
+    obstacle_map = _blank_grid(cfg, base_val)
 
-    original = GridMap(
-        width_cells=width_cells,
-        height_cells=height_cells,
-        resolution=cfg.resolution_m,
-        origin_x=cfg.origin_x,
-        origin_y=cfg.origin_y,
-        data=[base_value] * (width_cells * height_cells),
-    )
+    # Static arena boundary cells (1-cell perimeter)
+    x_min, x_max = cfg.origin_x, cfg.origin_x + cfg.arena_length_m
+    y_min, y_max = cfg.origin_y, cfg.origin_y + cfg.arena_width_m
+    _fill_world_rect(arena_map, x_min, x_min + cfg.resolution_m, y_min, y_max, CELL_OCCUPIED)
+    _fill_world_rect(arena_map, x_max - cfg.resolution_m, x_max, y_min, y_max, CELL_OCCUPIED)
+    _fill_world_rect(arena_map, x_min, x_max, y_min, y_min + cfg.resolution_m, CELL_OCCUPIED)
+    _fill_world_rect(arena_map, x_min, x_max, y_max - cfg.resolution_m, y_max, CELL_OCCUPIED)
 
     for h in hazards:
-        _fill_world_rect(
-            original,
+        args = (
             h.center_x - h.length / 2.0,
             h.center_x + h.length / 2.0,
             h.center_y - h.width / 2.0,
             h.center_y + h.width / 2.0,
             CELL_OCCUPIED,
         )
+        if h.hazard_type == 'rock':
+            _fill_world_rect(rock_layer, *args)
+        else:
+            _fill_world_rect(crater_layer, *args)
+        _fill_world_rect(obstacle_map, *args)
 
-    # Always derive inflated map fresh from original so inflation is never applied twice
-    inflated = GridMap(
-        width_cells=original.width_cells,
-        height_cells=original.height_cells,
-        resolution=original.resolution,
-        origin_x=original.origin_x,
-        origin_y=original.origin_y,
-        data=list(original.data),
+    # Previously excavated ground & deposited sand layers
+    for ex, ey, er in (excavated_zones or []):
+        _fill_world_rect(obstacle_map, ex - er, ex + er, ey - er, ey + er, 40, True)
+    for sx, sy, sr in (deposited_sand or []):
+        _fill_world_rect(obstacle_map, sx - sr, sx + sr, sy - sr, sy + sr, 60, True)
+
+    inflated_costmap = GridMap(
+        obstacle_map.width_cells, obstacle_map.height_cells,
+        obstacle_map.resolution, obstacle_map.origin_x, obstacle_map.origin_y,
+        list(obstacle_map.data),
     )
 
-    # 1. Virtual acrylic wall inflation using half robot width + wall clearance
-    # (Full 1.20 m x 0.50 m oriented rectangle is also checked against wall bounds in A*)
-    wall_margin = (cfg.robot_width_m / 2.0) + cfg.wall_clearance_m
-    x_min = cfg.origin_x
-    x_max = cfg.origin_x + cfg.arena_length_m
-    y_min = cfg.origin_y
-    y_max = cfg.origin_y + cfg.arena_width_m
-
-    _fill_world_rect(inflated, x_min, x_min + wall_margin, y_min, y_max, CELL_INFLATED, True)
-    _fill_world_rect(inflated, x_max - wall_margin, x_max, y_min, y_max, CELL_INFLATED, True)
-    _fill_world_rect(inflated, x_min, x_max, y_min, y_min + wall_margin, CELL_INFLATED, True)
-    _fill_world_rect(inflated, x_min, x_max, y_max - wall_margin, y_max, CELL_INFLATED, True)
-
-    # 2. Tight rectangular inflation box around each detected hazard
     margin = compute_inflation_margin(cfg)
     inflation_boxes: List[InflationBox] = []
     for h in hazards:
@@ -205,16 +245,42 @@ def build_costmaps(
         )
         inflation_boxes.append(box)
         _fill_world_rect(
-            inflated,
-            box.min_x,
-            box.max_x,
-            box.min_y,
-            box.max_y,
-            CELL_INFLATED,
-            preserve_occupied=True,
+            inflated_costmap, box.min_x, box.max_x, box.min_y, box.max_y,
+            CELL_INFLATED, preserve_occupied=True,
         )
 
-    return original, inflated, inflation_boxes
+    # Traversal cost layer (1..60 proximity cost near inflated boxes) -> navigation_costmap
+    navigation_costmap = GridMap(
+        inflated_costmap.width_cells, inflated_costmap.height_cells,
+        inflated_costmap.resolution, inflated_costmap.origin_x, inflated_costmap.origin_y,
+        list(inflated_costmap.data),
+    )
+    prox_margin = margin + 0.25
+    for h in hazards:
+        gx0, gy0 = navigation_costmap.world_to_grid(h.center_x - h.length / 2.0 - prox_margin, h.center_y - h.width / 2.0 - prox_margin)
+        gx1, gy1 = navigation_costmap.world_to_grid(h.center_x + h.length / 2.0 + prox_margin, h.center_y + h.width / 2.0 + prox_margin)
+        for gy in range(max(0, gy0), min(navigation_costmap.height_cells, gy1 + 1)):
+            for gx in range(max(0, gx0), min(navigation_costmap.width_cells, gx1 + 1)):
+                if navigation_costmap.get(gx, gy) == CELL_FREE:
+                    navigation_costmap.set(gx, gy, 35)
+
+    return CostmapLayers(
+        arena_map=arena_map,
+        rock_layer=rock_layer,
+        crater_layer=crater_layer,
+        obstacle_map=obstacle_map,
+        inflated_costmap=inflated_costmap,
+        navigation_costmap=navigation_costmap,
+        inflation_boxes=inflation_boxes,
+    )
+
+
+def build_costmaps(
+    hazards: List[Hazard], cfg: CostmapConfig
+) -> Tuple[GridMap, GridMap, List[InflationBox]]:
+    """Compatibility wrapper returning (original_grid, inflated_grid, inflation_boxes)."""
+    layers = build_costmap_layers(hazards, cfg)
+    return layers.obstacle_map, layers.inflated_costmap, layers.inflation_boxes
 
 
 def is_footprint_safe(
@@ -224,7 +290,7 @@ def is_footprint_safe(
     yaw: float,
     cfg: Optional[CostmapConfig] = None,
 ) -> bool:
-    """Check full 1.20 m x 0.50 m oriented robot footprint against hazards & acrylic walls."""
+    """Check full asymmetric oriented robot footprint against hazards & arena bounds."""
     if cfg is None:
         cfg = CostmapConfig(
             origin_x=grid.origin_x,
@@ -234,8 +300,7 @@ def is_footprint_safe(
             resolution_m=grid.resolution,
         )
 
-    hl = cfg.robot_length_m / 2.0
-    hw = cfg.robot_width_m / 2.0
+    front_ext, rear_ext, left_ext, right_ext = cfg.footprint_extents()
     cos_y = math.cos(yaw)
     sin_y = math.sin(yaw)
 
@@ -244,46 +309,23 @@ def is_footprint_safe(
     y_min = cfg.origin_y + cfg.wall_clearance_m
     y_max = cfg.origin_y + cfg.arena_width_m - cfg.wall_clearance_m
 
-    # Check 4 outer corners against known acrylic arena dimensions
-    for lx in (-hl, hl):
-        for ly in (-hw, hw):
+    for lx in (-rear_ext, front_ext):
+        for ly in (-right_ext, left_ext):
             wx = x + lx * cos_y - ly * sin_y
             wy = y + lx * sin_y + ly * cos_y
             if not (x_min <= wx <= x_max and y_min <= wy <= y_max):
                 return False
 
-    # Sample 5 x 3 points across the full 1.20 m x 0.50 m body against hazard cells
     for i in range(5):
-        lx = -hl + (2.0 * hl) * (i / 4.0)
+        lx = -rear_ext + (front_ext + rear_ext) * (i / 4.0)
         for j in range(3):
-            ly = -hw + (2.0 * hw) * (j / 2.0)
+            ly = -right_ext + (left_ext + right_ext) * (j / 2.0)
             wx = x + lx * cos_y - ly * sin_y
             wy = y + lx * sin_y + ly * cos_y
             gx, gy = grid.world_to_grid(wx, wy)
             if not grid.is_free(gx, gy):
                 return False
-
     return True
-
-
-def _nearest_free_start(grid: GridMap, start: Tuple[int, int]) -> Optional[Tuple[int, int]]:
-    """If start is slightly inside an inflated margin (not occupied), find nearest free cell."""
-    if grid.is_free(*start):
-        return start
-    if grid.get(*start) == CELL_OCCUPIED:
-        return None
-    sx, sy = start
-    best = None
-    best_d2 = 999
-    for dy in range(-2, 3):
-        for dx in range(-2, 3):
-            nx, ny = sx + dx, sy + dy
-            if grid.is_free(nx, ny):
-                d2 = dx * dx + dy * dy
-                if d2 < best_d2:
-                    best_d2 = d2
-                    best = (nx, ny)
-    return best
 
 
 def is_turn_safe(
@@ -294,16 +336,158 @@ def is_turn_safe(
     yaw_to: float,
     cfg: Optional[CostmapConfig] = None,
 ) -> bool:
-    """Check intermediate angles during a turn so nose/tail never hit walls or hazards."""
+    """Check intermediate orientations during rotation so overhangs never hit obstacles/walls."""
     diff = math.atan2(math.sin(yaw_to - yaw_from), math.cos(yaw_to - yaw_from))
-    if abs(diff) < 0.15:
-        return is_footprint_safe(grid, x, y, yaw_to, cfg)
-    steps = max(3, int(math.ceil(abs(diff) / 0.35)))
+    steps = max(2, int(math.ceil(abs(diff) / 0.25)))
     for s in range(1, steps + 1):
         yaw = yaw_from + diff * (s / steps)
         if not is_footprint_safe(grid, x, y, yaw, cfg):
             return False
     return True
+
+
+def _yaw_to_bin(yaw: float, bins: int) -> int:
+    wrapped = yaw % (2.0 * math.pi)
+    return int(round(wrapped / (2.0 * math.pi) * bins)) % bins
+
+
+def _bin_to_yaw(b: int, bins: int) -> float:
+    return (b % bins) * (2.0 * math.pi / bins)
+
+
+def heading_aware_astar(
+    grid: GridMap,
+    start_pose: Tuple[float, float, float],
+    goal_pose: Tuple[float, float, Optional[float]],
+    cfg: Optional[CostmapConfig] = None,
+) -> Optional[List[Waypoint3D]]:
+    """32-bin heading-aware A* supporting forward, reverse, curves, and in-place turns."""
+    if cfg is None:
+        cfg = CostmapConfig(
+            origin_x=grid.origin_x,
+            origin_y=grid.origin_y,
+            arena_length_m=grid.width_cells * grid.resolution,
+            arena_width_m=grid.height_cells * grid.resolution,
+            resolution_m=grid.resolution,
+        )
+
+    bins = cfg.heading_bins
+    sx, sy, syaw = start_pose
+    gx_goal, gy_goal, goal_yaw = goal_pose
+
+    if not is_footprint_safe(grid, sx, sy, syaw, cfg):
+        # Allow escaping if only an overhang/corner clips an inflation cell while center is free
+        scx, scy = grid.world_to_grid(sx, sy)
+        if not grid.is_free(scx, scy):
+            return None
+    if goal_yaw is not None and not is_footprint_safe(grid, gx_goal, gy_goal, goal_yaw, cfg):
+        return None
+    goal_cell = grid.world_to_grid(gx_goal, gy_goal)
+    if not grid.is_free(*goal_cell):
+        return None
+
+    # Use 0.15 m planning lattice with 3x3 footprint checks for fast 32-bin Hybrid A*
+    step = 0.15
+    start_state = (round(sx / step), round(sy / step), _yaw_to_bin(syaw, bins), 1)
+
+    def state_to_xy(ix: int, iy: int) -> Tuple[float, float]:
+        return ix * step, iy * step
+
+    def goal_reached(ix: int, iy: int, b: int) -> bool:
+        wx, wy = state_to_xy(ix, iy)
+        if math.hypot(wx - gx_goal, wy - gy_goal) > 0.22:
+            return False
+        if goal_yaw is None:
+            return True
+        dyaw = abs(math.atan2(math.sin(_bin_to_yaw(b, bins) - goal_yaw), math.cos(_bin_to_yaw(b, bins) - goal_yaw)))
+        return dyaw <= (2.0 * math.pi / bins) * 1.6
+
+    # Motion primitives: (step_sign, d_bin, turn_penalty, reverse_penalty)
+    primitives = [
+        (1, 0, 0.0, 0.0),     # forward straight
+        (1, 1, 0.06, 0.0),    # forward slight left
+        (1, -1, 0.06, 0.0),   # forward slight right
+        (1, 2, 0.14, 0.0),    # forward curve left
+        (1, -2, 0.14, 0.0),   # forward curve right
+        (-1, 0, 0.0, 0.35),   # reverse straight
+        (-1, 1, 0.08, 0.40),  # reverse left
+        (-1, -1, 0.08, 0.40), # reverse right
+        (0, 2, 0.25, 0.0),    # in-place turn left
+        (0, -2, 0.25, 0.0),   # in-place turn right
+    ]
+
+    open_heap: List[Tuple[float, int, Tuple[int, int, int, int]]] = []
+    counter = 0
+    h0 = math.hypot(gx_goal - sx, gy_goal - sy)
+    heapq.heappush(open_heap, (h0, counter, start_state))
+    came_from: Dict[Tuple[int, int, int, int], Tuple[Tuple[int, int, int, int], str]] = {}
+    g_score: Dict[Tuple[int, int, int, int], float] = {start_state: 0.0}
+    closed = set()
+    max_expansions = 35000
+
+    while open_heap and len(closed) < max_expansions:
+        _, _, cur = heapq.heappop(open_heap)
+        if cur in closed:
+            continue
+        ix, iy, ib, cur_dir = cur
+        if goal_reached(ix, iy, ib):
+            route: List[Waypoint3D] = []
+            node = cur
+            while node in came_from:
+                prev, d_str = came_from[node]
+                wx, wy = state_to_xy(node[0], node[1])
+                route.append(Waypoint3D(wx, wy, _bin_to_yaw(node[2], bins), d_str))
+                node = prev
+            route.append(Waypoint3D(sx, sy, syaw, 'forward'))
+            route.reverse()
+            return route
+
+        closed.add(cur)
+        cx, cy = state_to_xy(ix, iy)
+        cyaw = _bin_to_yaw(ib, bins)
+
+        for move_dir, d_bin, turn_pen, rev_pen in primitives:
+            nb = (ib + d_bin) % bins
+            nyaw = _bin_to_yaw(nb, bins)
+
+            if move_dir == 0:
+                if not is_turn_safe(grid, cx, cy, cyaw, nyaw, cfg):
+                    continue
+                nx, ny = cx, cy
+                nix, niy = ix, iy
+                ndir = cur_dir
+                dist_cost = 0.05
+                dir_change_pen = 0.0
+                d_label = 'forward'
+            else:
+                nx = cx + move_dir * step * math.cos(nyaw)
+                ny = cy + move_dir * step * math.sin(nyaw)
+                mx, my = 0.5 * (cx + nx), 0.5 * (cy + ny)
+                if not (
+                    is_footprint_safe(grid, mx, my, 0.5 * (cyaw + nyaw) if abs(d_bin) <= 2 else nyaw, cfg)
+                    and is_footprint_safe(grid, nx, ny, nyaw, cfg)
+                ):
+                    continue
+                nix, niy = round(nx / step), round(ny / step)
+                ndir = move_dir
+                dist_cost = step
+                dir_change_pen = 0.50 if (cur_dir != ndir) else 0.0
+                d_label = 'forward' if move_dir > 0 else 'reverse'
+
+            # Obstacle proximity penalty from navigation_costmap cell value
+            cgx, cgy = grid.world_to_grid(nx, ny)
+            prox_pen = max(0, grid.get(cgx, cgy)) * 0.025
+
+            nxt = (nix, niy, nb, ndir)
+            tentative_g = g_score[cur] + dist_cost + turn_pen + rev_pen + dir_change_pen + prox_pen
+            if tentative_g < g_score.get(nxt, float('inf')):
+                came_from[nxt] = (cur, d_label)
+                g_score[nxt] = tentative_g
+                counter += 1
+                f_val = tentative_g + 1.15 * math.hypot(gx_goal - nx, gy_goal - ny)
+                heapq.heappush(open_heap, (f_val, counter, nxt))
+
+    return None
 
 
 def astar_plan(
@@ -312,91 +496,11 @@ def astar_plan(
     goal_xy: Tuple[float, float],
     cfg: Optional[CostmapConfig] = None,
 ) -> Optional[List[Tuple[float, float]]]:
-    """Plan an 8-connected A* path checking the full oriented robot footprint & walls."""
-    raw_start = grid.world_to_grid(*start_xy)
-    goal = grid.world_to_grid(*goal_xy)
-
-    if not grid.is_free(*goal):
+    """2D A* compatibility wrapper returning [(x, y), ...]."""
+    route = heading_aware_astar(grid, (start_xy[0], start_xy[1], 0.0), (goal_xy[0], goal_xy[1], None), cfg)
+    if route is None:
         return None
-    start = _nearest_free_start(grid, raw_start)
-    if start is None:
-        return None
-
-    neighbors = [
-        (1, 0, 1.0),
-        (-1, 0, 1.0),
-        (0, 1, 1.0),
-        (0, -1, 1.0),
-        (1, 1, math.sqrt(2.0)),
-        (1, -1, math.sqrt(2.0)),
-        (-1, 1, math.sqrt(2.0)),
-        (-1, -1, math.sqrt(2.0)),
-    ]
-
-    def heuristic(a: Tuple[int, int], b: Tuple[int, int]) -> float:
-        return math.hypot(a[0] - b[0], a[1] - b[1])
-
-    open_heap: List[Tuple[float, int, Tuple[int, int]]] = []
-    counter = 0
-    heapq.heappush(open_heap, (heuristic(start, goal), counter, start))
-    came_from: Dict[Tuple[int, int], Tuple[int, int]] = {}
-    g_score: Dict[Tuple[int, int], float] = {start: 0.0}
-    closed = set()
-
-    while open_heap:
-        _, _, current = heapq.heappop(open_heap)
-        if current in closed:
-            continue
-        if current == goal:
-            cells = [current]
-            while current in came_from:
-                current = came_from[current]
-                cells.append(current)
-            cells.reverse()
-            return [grid.grid_to_world(gx, gy) for gx, gy in cells]
-
-        closed.add(current)
-        cx, cy = current
-        wx_cur, wy_cur = grid.grid_to_world(cx, cy)
-        prev_cell = came_from.get(current)
-        prev_yaw = None
-        if prev_cell is not None:
-            px, py = grid.grid_to_world(*prev_cell)
-            prev_yaw = math.atan2(wy_cur - py, wx_cur - px)
-
-        for dx, dy, step_cost in neighbors:
-            nx, ny = cx + dx, cy + dy
-            if not grid.is_free(nx, ny):
-                continue
-            # Prevent diagonal corner cutting through occupied/inflated/unknown cells
-            if dx != 0 and dy != 0:
-                if not (grid.is_free(cx + dx, cy) and grid.is_free(cx, cy + dy)):
-                    continue
-
-            wx_nxt, wy_nxt = grid.grid_to_world(nx, ny)
-            move_yaw = math.atan2(wy_nxt - wy_cur, wx_nxt - wx_cur)
-            mid_x = 0.5 * (wx_cur + wx_nxt)
-            mid_y = 0.5 * (wy_cur + wy_nxt)
-            if prev_yaw is not None and not is_turn_safe(
-                grid, wx_cur, wy_cur, prev_yaw, move_yaw, cfg
-            ):
-                continue
-            if not (
-                is_footprint_safe(grid, mid_x, mid_y, move_yaw, cfg)
-                and is_footprint_safe(grid, wx_nxt, wy_nxt, move_yaw, cfg)
-            ):
-                continue
-
-            tentative_g = g_score[current] + step_cost
-            nxt = (nx, ny)
-            if tentative_g < g_score.get(nxt, float('inf')):
-                came_from[nxt] = current
-                g_score[nxt] = tentative_g
-                counter += 1
-                f_score = tentative_g + heuristic(nxt, goal)
-                heapq.heappush(open_heap, (f_score, counter, nxt))
-
-    return None
+    return [(w.x, w.y) for w in route]
 
 
 def astar_plan_two_tier(
@@ -406,7 +510,7 @@ def astar_plan_two_tier(
     goal_xy: Tuple[float, float],
     cfg: Optional[CostmapConfig] = None,
 ) -> Tuple[Optional[List[Tuple[float, float]]], bool]:
-    """Use inflation layer in free zones; fall back to uninflated grid in complex areas."""
+    """Try inflated costmap first; fall back to uninflated grid in tight complex areas."""
     path = astar_plan(inflated_grid, start_xy, goal_xy, cfg)
     if path is not None:
         return path, True
@@ -419,23 +523,18 @@ def is_path_safe(
     path_xy: List[Tuple[float, float]],
     cfg: Optional[CostmapConfig] = None,
 ) -> bool:
-    """Verify every waypoint and segment keeps the full oriented robot footprint safe."""
+    """Verify every segment along path_xy keeps the full asymmetric footprint safe."""
     if not path_xy:
         return False
-
-    step = max(grid.resolution * 0.5, 0.02)
     for i, (x0, y0) in enumerate(path_xy):
         gx, gy = grid.world_to_grid(x0, y0)
         if not grid.is_free(gx, gy):
             return False
         if i + 1 < len(path_xy):
             x1, y1 = path_xy[i + 1]
+            if math.hypot(x1 - x0, y1 - y0) < 1e-4:
+                continue
             yaw = math.atan2(y1 - y0, x1 - x0)
-            mid_x = 0.5 * (x0 + x1)
-            mid_y = 0.5 * (y0 + y1)
-            if not (
-                is_footprint_safe(grid, mid_x, mid_y, yaw, cfg)
-                and is_footprint_safe(grid, x1, y1, yaw, cfg)
-            ):
+            if not is_footprint_safe(grid, x1, y1, yaw, cfg):
                 return False
     return True

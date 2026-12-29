@@ -1,0 +1,104 @@
+
+# Central Arena Configuration — Caterpillar Autonomy Challenge 2027
+# Coordinate system (ROS REP-103):
+#   Origin (0.0, 0.0) = Top-left corner of arena
+#   +X = right (0.0 .. 9.0 m)
+#   +Y = up, -Y = down (-5.0 .. 0.0 m)
+#   +Z = up, +Yaw = anticlockwise
+
+mode: REFERENCE   # REFERENCE | RANDOM | DYNAMIC
+random_seed: 42
+treat_unknown_as_free_sim_mode: true
+
+arena:
+  length: 9.0
+  width: 5.0
+  thickness: 0.30
+  resolution: 0.05   # 180 x 100 cells = 18,000 cells
+  grid_origin_x: 0.0
+  grid_origin_y: -5.0
+  floor_friction_mu: 0.85
+
+starting_zone:
+  x_min: 0.0
+  x_max: 2.0
+  y_min: -2.0
+  y_max: 0.0
+  color_rgba: [0.65, 0.92, 0.65, 1.0]   # Light green
+
+construction_zone:
+  x_min: 0.0
+  x_max: 2.0
+  y_min: -5.0
+  y_max: -3.5
+  color_rgba: [0.65, 0.82, 0.95, 1.0]   # Light blue
+
+excavation_zone:
+  x_min: 7.5
+  x_max: 9.0
+  y_min: -5.0
+  y_max: 0.0
+  color_rgba: [0.96, 0.72, 0.78, 1.0]   # Light pink
+
+berm:
+  x: 1.0
+  y: -4.25
+  length: 1.25
+  width: 0.90
+
+robot_spawn:
+  x: 1.0
+  y: -1.0
+  yaw: 0.0   # 0 rad (+X, camera facing right)
+
+# Actual robot dimensions for planning (matches robot_geometry.yaml)
+robot:
+  length: 1.300
+  width: 0.600
+  height: 0.700
+  wheel_diameter: 0.220
+  wheel_radius: 0.110
+  wheel_track: 0.539
+  wheelbase: 0.690
+  front_overhang: 0.650
+  rear_overhang: 0.650
+  left_extent: 0.300
+  right_extent: 0.300
+  safety_margin: 0.04
+  localization_uncertainty: 0.02
+  detection_uncertainty: 0.01
+  tracking_error: 0.01
+  wall_clearance: 0.04
+  heading_bins: 32
+
+# Example navigation poses (map frame)
+destinations:
+  excavation_staging: {x: 6.80, y: -1.95, yaw_deg: 180.0}
+  excavation_pose:    {x: 7.70, y: -1.95, yaw_deg: 180.0}
+  rear_bucket_target: {x: 8.35, y: -1.95}
+  construction_pose:  {x: 1.00, y: -3.65, yaw_deg: 180.0}
+  candidate_digging_points:
+    - {id: "E1", x: 8.25, y: -0.75}
+    - {id: "E2", x: 8.25, y: -1.60}
+    - {id: "E3", x: 8.25, y: -2.50}
+    - {id: "E4", x: 8.25, y: -3.40}
+    - {id: "E5", x: 8.25, y: -4.25}
+
+# Reference rocks (approximate simulation positions, not official event coords)
+rocks:
+  - {id: "R1", x: 0.36, y: -2.70, diameter: 0.35, height: 0.28}
+  - {id: "R2", x: 2.65, y: -0.78, diameter: 0.36, height: 0.30}
+  - {id: "R3", x: 7.12, y: -0.50, diameter: 0.34, height: 0.26}
+  - {id: "R4", x: 5.10, y: -4.42, diameter: 0.38, height: 0.32}
+  - {id: "R5", x: 5.75, y: -3.96, diameter: 0.35, height: 0.28}
+  - {id: "R6", x: 6.55, y: -3.50, diameter: 0.32, height: 0.25}
+  - {id: "R7", x: 8.07, y: -0.95, diameter: 0.34, height: 0.27}
+  - {id: "R8", x: 8.75, y: -0.62, diameter: 0.30, height: 0.24}
+  - {id: "R9", x: 8.02, y: -4.46, diameter: 0.36, height: 0.29}
+
+# Reference craters (approximate simulation positions, physical depressions)
+craters:
+  - {id: "C1", x: 4.55, y: -0.50, diameter: 0.45, depth: 0.12}
+  - {id: "C2", x: 4.44, y: -2.70, diameter: 0.48, depth: 0.12}
+  - {id: "C3", x: 3.20, y: -3.10, diameter: 0.46, depth: 0.12}
+  - {id: "C4", x: 8.73, y: -2.75, diameter: 0.44, depth: 0.10}
